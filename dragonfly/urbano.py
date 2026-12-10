@@ -1,6 +1,9 @@
 """Zonas urbanas junto al track, de OpenStreetMap (Overpass): núcleos, polígonos y parques.
-Se consulta por cajas que cubren unos 8 km de track cada una (así un polígono grande que contiene el track también sale),
-con reintentos y caché en DragonFly-datos/cache/overpass.
+Desde la 1.03 se pide solo lo que está a menos de RADIO_Q m de la línea del track (filtro «around» con la línea, en
+trozos de unos 30 km), no todo lo que cabe en una caja alrededor: en zonas muy urbanizadas la caja traía miles de
+polígonos y Overpass se saturaba (504). Un polígono que contiene parte del track también sale, porque el track cruza su
+borde al entrar o al salir; solo faltaría uno que contuviera la ruta entera. Con reintentos y caché en
+DragonFly-datos/cache/overpass.
 DragonFly © José A. Jiménez (https://www.vivirenbici.es). Licencia CC BY-NC-SA 4.0."""
 import hashlib
 import json
@@ -17,7 +20,9 @@ from config import CACHE, UA
 SERVIDORES = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
               "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
 RADIO = 60
-TRAMO = 320          # puntos de 25 m = 8 km
+RADIO_Q = 80         # m: margen de la consulta (la línea va simplificada a un punto cada 100 m)
+CADA = 4             # puntos de 25 m: uno cada 100 m
+TRAMO = 300          # puntos simplificados por consulta: unos 30 km
 FILTRO = ('nwr["landuse"~"^(residential|commercial|industrial|retail|recreation_ground)$"]({c});'
           'nwr["leisure"~"^(park|sports_centre|pitch|playground)$"]({c});')
 
@@ -43,14 +48,17 @@ def _overpass(q):
 
 def zonas(lat, lon, aviso=print):
     """Polígonos urbanos cerca del track: lista de (geometría, etiqueta)."""
-    pol, n = [], (len(lat) - 1) // TRAMO + 1
-    m = 0.0006                       # unos 60 m de margen
+    la, lo = list(lat[::CADA]) + [lat[-1]], list(lon[::CADA]) + [lon[-1]]
+    pol, vistos, n = [], set(), (len(la) - 2) // (TRAMO - 1) + 1
     for k in range(n):
-        la, lo = lat[k * TRAMO:(k + 1) * TRAMO + 1], lon[k * TRAMO:(k + 1) * TRAMO + 1]
-        c = f"{la.min() - m:.5f},{lo.min() - m:.5f},{la.max() + m:.5f},{lo.max() + m:.5f}"
+        tr = range(k * (TRAMO - 1), min(len(la), k * (TRAMO - 1) + TRAMO))
+        c = f"around:{RADIO_Q}," + ",".join(f"{la[i]:.5f},{lo[i]:.5f}" for i in tr)
         aviso(f"  OpenStreetMap: zonas urbanas ({k + 1} de {n})")
         r = _overpass(f"[out:json][timeout:90];({FILTRO.format(c=c)});out geom;")
         for e in r.get("elements", []):
+            if (e["type"], e.get("id")) in vistos:          # el mismo polígono en dos trozos
+                continue
+            vistos.add((e["type"], e.get("id")))
             tags = e.get("tags", {})
             etiqueta = tags.get("name") or tags.get("landuse") or tags.get("leisure")
             if e["type"] == "way" and len(e.get("geometry", [])) >= 4:

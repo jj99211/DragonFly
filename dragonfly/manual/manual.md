@@ -103,5 +103,5 @@ DragonFly, sus manuales y su icono se distribuyen bajo la licencia **Creative Co
 
 - **Aviso «DragonFly no puede arrancar»**: otro programa está usando el puerto 8868. Ciérralo y vuelve a abrir DragonFly.
 - **La página no se abre**: espera unos segundos y recarga. Mira `DragonFly-datos/dragonfly.log`.
-- **«No se han podido comprobar las zonas urbanas»**: los servidores de OpenStreetMap estaban saturados. Repite el análisis más tarde; lo ya descargado queda en la caché 30 días.
+- **«No se han podido comprobar las zonas urbanas»**: los servidores de OpenStreetMap estaban saturados. Repite el análisis más tarde; lo ya descargado queda en la caché 30 días. Solo se buscan las zonas cuyo borde pasa a menos de 80 m del track: una que contuviera la ruta entera, sin que el track la cruce, no saldría.
 - **No sale una ruta de VenB**: la ruta tiene que tener un GPX en su carpeta `entrada/` del planificador.
