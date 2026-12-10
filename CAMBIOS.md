@@ -1,5 +1,10 @@
 # Cambios de DragonFly
 
+## 1.04 (10/12/2026)
+
+- **DragonFly móvil ve las rutas de VenB móvil:** las rutas que tengas guardadas en VenB móvil en ese mismo móvil salen en la pantalla de rutas, en «En VenB móvil», con un botón **Añadir**: ya no hace falta elegir el archivo. Toma la hora de salida que pusiste en VenB móvil. Solo se leen: en VenB móvil no cambia nada.
+- DragonFly de escritorio no cambia (solo el número de versión).
+
 ## 1.03 (10/12/2026)
 
 - **DragonFly móvil (nuevo):** aplicación para el móvil en https://www.vivirenbici.es/uploads/dragonfly/, que se instala desde el navegador. Abre un GPX o el archivo `.venb.json` de VenB («Llevar al móvil»), descarga con cobertura las zonas de dron de ENAIRE y los espacios naturales a menos de 2 km del track y, ya sin cobertura, dice al momento si puedes volar donde estás (o en cualquier sitio que toques del mapa) y hasta qué altura, qué zonas hay en ese punto y a menos de 1 km y qué cambia en los 5 km siguientes de la ruta. Usa las mismas reglas que DragonFly de escritorio (comprobado punto a punto con `scripts/probar_motor.py`). No descarga mapas: usa los que VenB móvil guardó con la ruta. No comprueba las zonas urbanas: avisa de la comunicación al Ministerio del Interior.

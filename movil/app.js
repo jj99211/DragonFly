@@ -24,6 +24,10 @@ const COL = ["#c62828", "#ef6c00", "#f9a825", "#2e7d32"];
 const TESELAS = [{ url: "https://tms-mapa-raster.ign.es/1.0.0/mapa-raster/{z}/{x}/{y}.jpeg", tms: true },
                  { url: "https://a.tile.opentopomap.org/{z}/{x}/{y}.png", tms: false }];
 const SEGURA = "caches" in window;
+// rutas guardadas en VenB móvil (mismo dominio, /uploads/rutas/app/): solo se leen. Mismos nombres que su app.js:
+// META «venb-en-ruta» (localStorage) y caché «venb-rutas-datos», con la clave r.datos o …/uploads/rutas/<id>/ruta.json
+const VENB_META = "venb-en-ruta", VENB_DATOS = "venb-rutas-datos";
+const VENB_RUTAS = new URL("../rutas/", location.href).href;
 
 // ---------- utilidades
 const coma = (v, d = 0) => (+v).toFixed(d).replace(".", ",");
@@ -183,6 +187,7 @@ async function pintarLista() {
     $("aviso-lista").hidden = false;
     $("aviso-lista").textContent = "Este navegador no deja guardar datos aquí: abre la aplicación desde https://www.vivirenbici.es/uploads/dragonfly/";
   }
+  pintarVenB(m);
   if (!ids.length) { el.innerHTML = '<p class="vacio">Todavía no hay rutas guardadas.</p>'; return; }
   el.innerHTML = ids.map(id => {
     const r = m.rutas[id], viejas = r.consultado && (Date.now() - new Date(r.consultado)) > 7 * 864e5;
@@ -201,6 +206,39 @@ async function borrarRuta(id) {
   delete m.rutas[id]; guardarMeta(m); pintarLista();
 }
 
+// ---------- rutas de VenB móvil (solo lectura)
+const aLocal = d => { const z = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; };
+function rutasVenB() {
+  let m;
+  try { m = JSON.parse(localStorage.getItem(VENB_META)) || {}; } catch (e) { return []; }
+  const rs = m.rutas || {};
+  return Object.entries(rs).map(([id, r]) => {
+    const t = r.salida ? new Date(r.salida) : null;
+    return { id, nombre: r.nombre || id, km: r.km, guardada: r.guardada || 0, salida: t && !isNaN(t) ? aLocal(t) : null,
+             clave: r.datos || VENB_RUTAS + encodeURIComponent(id) + "/ruta.json" };
+  }).sort((a, b) => b.guardada - a.guardada);
+}
+function pintarVenB(m) {
+  const rs = SEGURA ? rutasVenB() : [], caja = $("venb");
+  caja.hidden = !rs.length;
+  if (!rs.length) return;
+  const ya = new Set(Object.values(m.rutas).map(r => r.venb).filter(Boolean));
+  $("lista-venb").innerHTML = rs.map((r, i) => `<div class="ruta venb"><h3>${esc(r.nombre)}</h3>
+    <div class="estado">${r.km ? kmTxt(r.km) + " km" : ""}${r.salida ? ` · salida ${fecha(r.salida.slice(0, 10))} ${r.salida.slice(11, 16)}` : ""}${ya.has(r.id) ? " · ya está en DragonFly" : ""}</div>
+    <div class="botones"><button type="button" class="boton${ya.has(r.id) ? "" : " principal"}" data-venb="${i}">${ya.has(r.id) ? "Añadir otra vez" : "Añadir"}</button></div></div>`).join("");
+  $("lista-venb").querySelectorAll("[data-venb]").forEach(b => b.onclick = () => desdeVenB(rs[+b.dataset.venb]));
+}
+async function desdeVenB(x) {
+  let r = null;
+  try { r = await caches.match(x.clave, { cacheName: VENB_DATOS }); } catch (e) {}     // match no crea la caché: nada se escribe
+  if (!r) { alert(`Los datos de «${x.nombre}» ya no están en VenB móvil. Ábrela allí o añade su archivo.`); return; }
+  try { nueva = leerVenB(await r.json()); }
+  catch (e) { alert(`«${x.nombre}» no se puede leer: ${e.message}.`); return; }
+  if (x.salida) nueva.salida = x.salida;          // la salida que pusiste en VenB móvil
+  nueva.venb_id = x.id;
+  abrirDialogo();
+}
+
 // ---------- añadir una ruta
 let nueva = null;
 $("archivo").onchange = async e => {
@@ -208,6 +246,9 @@ $("archivo").onchange = async e => {
   if (!f) return;
   try { nueva = leerArchivo(await f.text(), f.name); }
   catch (err) { alert(`«${f.name}» no se puede abrir: ${err.message}. Elige un GPX o el archivo .venb.json de VenB.`); return; }
+  abrirDialogo();
+};
+function abrirDialogo() {
   const km = nueva.pts[nueva.pts.length - 1][2];
   $("nueva-info").textContent = `${kmTxt(km)} km` + (nueva.pts[0][3] == null ? " · el archivo no trae altitudes: las zonas con techo sobre el nivel del mar no se podrán calcular" : "")
     + (nueva.salida ? ` · salida prevista ${fecha(nueva.salida.slice(0, 10))} ${nueva.salida.slice(11, 16)}` : "");
@@ -216,7 +257,7 @@ $("archivo").onchange = async e => {
   $("nueva-estado").textContent = navigator.onLine ? "" : "Sin conexión: hace falta cobertura para descargar las zonas.";
   $("nueva-barra").hidden = true; $("nueva-guardar").disabled = false;
   $("dlg-nueva").showModal();
-};
+}
 $("nueva-cancelar").onclick = () => { nueva = null; $("dlg-nueva").close(); };
 $("nueva-guardar").onclick = async () => {
   if (!nueva) return;
@@ -236,7 +277,8 @@ async function guardarRuta(id, R, estado, barra, boton) {
     await (await caches.open(CACHE_RUTAS)).put(claveDatos(id), new Response(JSON.stringify(datos), { headers: { "Content-Type": "application/json" } }));
     const m = meta();
     m.rutas[id] = { nombre: R.nombre, km: R.pts[R.pts.length - 1][2], fecha: R.fecha, consultado: z.consultado,
-                    fallos: z.fallos.length, guardada: (m.rutas[id] && m.rutas[id].guardada) || Date.now() };
+                    fallos: z.fallos.length, guardada: (m.rutas[id] && m.rutas[id].guardada) || Date.now(),
+                    venb: R.venb_id || (m.rutas[id] && m.rutas[id].venb) || null };
     guardarMeta(m);
     barra.value = 100;
     estado.textContent = `Guardada: ${z.uas.length} zonas de dron y ${z.nat.length} espacios naturales.` + (z.fallos.length ? ` No se han podido descargar: ${z.fallos.join(", ")}.` : "");

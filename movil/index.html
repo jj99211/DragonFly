@@ -22,12 +22,17 @@
 <main id="pantalla-lista">
   <p id="aviso-lista" class="aviso" hidden></p>
   <section id="lista" aria-live="polite"></section>
+  <section id="venb" hidden>
+    <h2 class="seccion">En VenB móvil</h2>
+    <p class="suave">Rutas guardadas en VenB móvil en este móvil. Al añadir una, DragonFly guarda su propia copia y descarga sus zonas.</p>
+    <div id="lista-venb"></div>
+  </section>
   <p><label class="boton principal" for="archivo"><span aria-hidden="true">＋</span> Añadir una ruta</label>
      <input type="file" id="archivo" accept=".gpx,.json,application/gpx+xml,application/json,application/octet-stream" hidden></p>
   <details class="ayuda">
     <summary>Cómo se usa</summary>
     <ol>
-      <li><b>Con cobertura</b> (en casa, antes de salir): pulsa <b>Añadir una ruta</b> y elige un GPX o el archivo <code>.venb.json</code> que crea VenB con «Llevar al móvil». Pon la fecha del vuelo y pulsa <b>Descargar zonas</b>: DragonFly móvil descarga de ENAIRE las zonas de dron y los espacios naturales a menos de 2 km del track y los guarda en el móvil.</li>
+      <li><b>Con cobertura</b> (en casa, antes de salir): pulsa <b>Añadir una ruta</b> y elige un GPX o el archivo <code>.venb.json</code> que crea VenB con «Llevar al móvil». Las rutas que ya tengas en VenB móvil salen abajo, en «En VenB móvil»: pulsa <b>Añadir</b>. Pon la fecha del vuelo y pulsa <b>Descargar zonas</b>: DragonFly móvil descarga de ENAIRE las zonas de dron y los espacios naturales a menos de 2 km del track y los guarda en el móvil.</li>
       <li><b>En la ruta, sin cobertura</b>: abre la ruta y pulsa <b>📍 Estoy aquí</b> o toca un sitio del mapa. Verás si puedes volar allí y hasta qué altura, las zonas cercanas y lo que cambia en los kilómetros siguientes.</li>
       <li><b>El mapa de fondo</b> es el que VenB móvil guardó con esa ruta. DragonFly móvil no descarga mapas: si una zona no está guardada en VenB móvil, se ve el track sin fondo.</li>
       <li><b>La altitud del terreno</b> es la del track (en los archivos de VenB, la del MDT05 del IGN). Fuera del track se toma la del punto más cercano de la ruta.</li>

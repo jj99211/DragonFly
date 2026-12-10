@@ -28,6 +28,8 @@ main { flex: 1; }
 .ruta .botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .ruta .estado { font-size: 14px; color: #555; }
 .vacio { color: #666; }
+h2.seccion { font-size: 17px; margin: 18px 0 2px; }
+.ruta.venb { background: #f9fbfb; border-style: dashed; }
 
 /* pantalla de una ruta: mapa a toda la altura, botones abajo y el resultado encima */
 body.en-ruta #pie, body.en-ruta #cabecera { display: none; }
