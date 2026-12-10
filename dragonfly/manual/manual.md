@@ -82,11 +82,24 @@ DragonFly busca versiones nuevas en GitHub cada vez que arranca. Si hay una, apa
 
 En **Manuales** → **Versiones** ves la versión instalada y la última publicada, y puedes **Buscar ahora**.
 
-## 7. Licencia
+## 7. DragonFly móvil
+
+Una aplicación para el móvil que dice, en plena ruta y sin cobertura, si puedes volar donde estás. Se instala desde el navegador del móvil (Chrome en Android, Safari en iPhone) en **https://www.vivirenbici.es/uploads/dragonfly/**: menú del navegador → **Instalar aplicación** o **Añadir a pantalla de inicio**. Ábrela siempre desde `www.vivirenbici.es` (con «www»): es la dirección en la que VenB móvil guarda los mapas.
+
+1. **Antes de salir, con cobertura**: **＋ Añadir una ruta** y elige un GPX o el archivo `.venb.json` de VenB («Llevar al móvil»). Pon la fecha del vuelo y pulsa **Descargar zonas y guardar**: descarga de ENAIRE las zonas de dron y los espacios naturales a menos de 2 km del track (unos segundos).
+2. **En la ruta**: abre la ruta. El track sale coloreado como en el informe (rojo prohibido o con coordinación, naranja menos de 60 m, amarillo 60–119 m, verde 120 m). Pulsa **📍 Estoy aquí** o toca cualquier sitio del mapa: verás si puedes volar y hasta qué altura, las zonas en ese punto con sus contactos, los avisos (espacio natural, vuelo fotográfico, aeromodelismo, zonas urbanas), las zonas a menos de 1 km y lo que cambia en los 5 km siguientes de la ruta.
+3. **La fecha del vuelo** se cambia arriba, sin conexión: las zonas temporales se recalculan.
+4. **↻ Zonas** vuelve a descargarlas (con cobertura). Conviene hacerlo la víspera.
+
+Cómo calcula: las mismas reglas que DragonFly de escritorio (apartado 4), sin las zonas urbanas, que no comprueba (solo avisa). La altitud del terreno es la del track: la del MDT05 en los archivos de VenB, la del GPX en otro caso; fuera del track, la del punto más cercano. Por eso los km de cada situación pueden diferir un poco de los del informe, que usa el MDT05 en todos los casos.
+
+El mapa de fondo es el que **VenB móvil** guardó con esa ruta: DragonFly móvil no descarga mapas. Si una zona no está guardada en VenB móvil (o no la tienes en VenB móvil), se ve el track sin fondo y el aviso «Esa zona no se ha descargado en local en la aplicación de navegación de rutas». Tu posición no sale del móvil.
+
+## 8. Licencia
 
 DragonFly, sus manuales y su icono se distribuyen bajo la licencia **Creative Commons Atribución-NoComercial-CompartirIgual 4.0 Internacional (CC BY-NC-SA 4.0)**: puedes copiarla, distribuirla y modificarla citando al autor y con esta misma licencia, pero no con fines comerciales. Tus informes y datos no forman parte de la aplicación. Los datos de ENAIRE, del IGN (CC BY 4.0) y de OpenStreetMap (ODbL) tienen sus propias licencias. El texto completo está en `LICENSE.md` y `LEGALCODE.txt`, y en **Manuales** → **Licencia**.
 
-## 8. Problemas
+## 9. Problemas
 
 - **Aviso «DragonFly no puede arrancar»**: otro programa está usando el puerto 8868. Ciérralo y vuelve a abrir DragonFly.
 - **La página no se abre**: espera unos segundos y recarga. Mira `DragonFly-datos/dragonfly.log`.

@@ -1,0 +1,78 @@
+/* DragonFly móvil. DragonFly © José A. Jiménez (https://www.vivirenbici.es). Licencia CC BY-NC-SA 4.0. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body { font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #222; background: #f6f7f7;
+       display: flex; flex-direction: column; }
+a { color: #0d5c8c; }
+#cabecera { display: flex; align-items: center; gap: 10px; padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top));
+            background: #0d3d57; color: #fff; }
+#cabecera img { border-radius: 8px; }
+#cabecera small { display: block; opacity: .8; font-size: 13px; }
+main { flex: 1; }
+#pantalla-lista { padding: 12px; max-width: 720px; width: 100%; margin: 0 auto; }
+.boton { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #9aa7ad; background: #fff; color: #222;
+         border-radius: 8px; padding: 10px 14px; font: inherit; cursor: pointer; text-decoration: none; }
+.boton.principal { background: #0d3d57; border-color: #0d3d57; color: #fff; font-weight: 600; }
+.boton.peligro { color: #b71c1c; border-color: #e0a3a3; }
+.boton:disabled { opacity: .5; }
+.aviso { background: #fff4e5; border: 1px solid #f0c27a; border-radius: 8px; padding: 8px 10px; }
+.suave { color: #666; font-size: 14px; }
+.legal, #pie { font-size: 12px; color: #666; }
+#pie { padding: 8px 12px; padding-bottom: max(8px, env(safe-area-inset-bottom)); text-align: center; }
+.ayuda { background: #fff; border: 1px solid #dde3e6; border-radius: 8px; padding: 8px 12px; margin: 12px 0; }
+.ayuda summary { font-weight: 600; cursor: pointer; }
+.ayuda li { margin: 6px 0; }
+.ruta { background: #fff; border: 1px solid #dde3e6; border-radius: 10px; padding: 10px 12px; margin: 0 0 10px; }
+.ruta h3 { margin: 0 0 2px; font-size: 17px; }
+.ruta .botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ruta .estado { font-size: 14px; color: #555; }
+.vacio { color: #666; }
+
+/* pantalla de una ruta: mapa a toda la altura, botones abajo y el resultado encima */
+body.en-ruta #pie, body.en-ruta #cabecera { display: none; }
+#pantalla-ruta { position: relative; display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+#barra-ruta { display: flex; align-items: center; gap: 8px; padding: 6px 8px; padding-top: max(6px, env(safe-area-inset-top));
+              background: #0d3d57; color: #fff; }
+#barra-ruta button { background: none; border: 0; color: #fff; font-size: 24px; padding: 4px 8px; cursor: pointer; }
+#barra-ruta .titulo { flex: 1; min-width: 0; }
+#barra-ruta .titulo b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#barra-ruta small { opacity: .85; font-size: 12px; }
+#barra-ruta .fecha { font-size: 12px; display: flex; flex-direction: column; }
+#barra-ruta input { font: inherit; font-size: 14px; border-radius: 6px; border: 0; padding: 3px 4px; }
+#mapa { flex: 1; background: #e8ecee; }
+.tesela { overflow: hidden; }
+.tesela img { position: absolute; max-width: none; }
+#aviso-mapa { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); z-index: 500; margin: 0; width: max-content;
+              max-width: 92%; background: rgba(255,255,255,.95); border: 1px solid #c9a23a; border-radius: 8px; padding: 6px 10px;
+              font-size: 13px; text-align: center; }
+#leyenda { position: absolute; left: 8px; bottom: 112px; z-index: 500; background: rgba(255,255,255,.92); border-radius: 6px;
+           padding: 4px 6px; font-size: 11px; display: flex; flex-direction: column; gap: 1px; }
+#leyenda span::before { content: ""; display: inline-block; width: 14px; height: 4px; margin-right: 5px; vertical-align: middle;
+                        background: var(--c); border-radius: 2px; }
+#botones-ruta { display: flex; gap: 8px; padding: 8px; background: #fff; border-top: 1px solid #dde3e6; }
+#botones-ruta #estoy-aqui { flex: 1; justify-content: center; font-size: 18px; }
+#pista { margin: 0; padding: 0 10px 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); background: #fff; font-size: 12px; color: #666; text-align: center; }
+#resultado { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1000; max-height: 72%; overflow: auto;
+             background: #fff; border-radius: 14px 14px 0 0; box-shadow: 0 -4px 18px rgba(0,0,0,.25); padding: 12px 14px 18px; }
+#cerrar-resultado { position: sticky; top: 0; float: right; border: 0; background: #eee; border-radius: 50%; width: 34px; height: 34px;
+                    font-size: 18px; cursor: pointer; }
+.veredicto { border-radius: 10px; padding: 10px 12px; color: #fff; margin: 0 40px 8px 0; }
+.veredicto b { display: block; font-size: 20px; }
+.veredicto.c0 { background: #c62828; } .veredicto.c1 { background: #ef6c00; } .veredicto.c2 { background: #f9a825; color: #222; }
+.veredicto.c3 { background: #2e7d32; }
+#resultado h4 { margin: 12px 0 4px; font-size: 15px; }
+#resultado ul { margin: 0; padding-left: 20px; }
+#resultado li { margin: 4px 0; font-size: 14px; }
+#resultado .dato { font-size: 14px; color: #444; }
+#resultado .contacto { font-size: 13px; color: #444; word-break: break-word; }
+.marca { color: #fff; border-radius: 4px; padding: 0 4px; font-size: 12px; font-weight: 600; }
+.yo { background: #1a73e8; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px rgba(26,115,232,.4); }
+.elegido { background: #111; border: 3px solid #ffd400; border-radius: 50%; }
+
+dialog { border: 0; border-radius: 12px; padding: 16px; width: min(94vw, 460px); }
+dialog h2 { margin: 0 0 8px; font-size: 20px; }
+dialog label { display: block; margin: 8px 0; font-weight: 600; }
+dialog input { display: block; width: 100%; font: inherit; padding: 8px; border: 1px solid #aaa; border-radius: 6px; margin-top: 3px; }
+dialog progress { width: 100%; }
+dialog .botones { display: flex; gap: 8px; flex-wrap: wrap; }

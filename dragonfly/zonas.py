@@ -89,7 +89,8 @@ def espacios_naturales(lat, lon, aviso=print):
             for g, p in fs:
                 t = texto(p.get("REMARKS_TXT_ART") or p.get("message") or "")
                 m = re.search(r"(?:espacio natural|ZEPA|zona de especial protección de aves[^<\n]*?)\s*([^.\n]+?)\.\s*Datos", t)
-                nombre = (m.group(1).strip() if m else None) or p.get("NAME_TXT") or p.get("name") or c["name"]
+                nombre = (m.group(1).strip(" -–") if m else None) or p.get("NAME_TXT") or p.get("name") or c["name"]
+                nombre = re.sub(r"^(ZEPA|ENP)\b\s*[-–]?\s*", "", nombre).strip()
                 tipo = "ZEPA" if "ZEPA" in t or "aves" in c["name"].lower() else "Espacio natural"
                 cont = texto(p.get("CONTACT") or "") or None
                 enlace = re.search(r'href="([^"]+)"', p.get("CONTACT") or "")
@@ -99,7 +100,8 @@ def espacios_naturales(lat, lon, aviso=print):
 
 
 def _m(v, uom):
-    return None if v is None else float(v) * (PIE_M if (uom or "").upper().startswith("F") else 1.0)
+    # uom de ENAIRE ("M", "FT") o la unidad escrita en el texto ("m", "ft", "pies")
+    return None if v is None else float(v) * (PIE_M if (uom or "").upper()[:1] in ("F", "P") else 1.0)
 
 
 def _fecha(v):
@@ -147,6 +149,22 @@ def regla(p):
             return {**r, "clase": "amsl", "ref": 0.0, "techo": lower, "desc": f"Techo absoluto {lower:.0f} m s.n.m."}
         return {**r, "clase": "agl", "techo": lower, "desc": f"Máximo {lower:.0f} m sobre el suelo sin coordinar."}
     return {**r, "clase": "coordinar", "desc": "NO permitido el vuelo salvo coordinación o permiso."}
+
+
+def nombre(p, r=None):
+    """Nombre legible de una zona: el de ENAIRE o, si solo trae un código, uno sacado de su texto."""
+    t = (r or {}).get("texto") or texto(p.get("message") or "")
+    n = (p.get("name") or "").strip()
+    ident = (p.get("identifier") or "").strip()
+    if n and n != ident:
+        return n
+    m = re.search(r"infraestructuras?\s+(\w+),?\s+gestionada\s+por\s+([^.\n]+?)\.", t, re.I)
+    if m:
+        return f"Infraestructuras {m.group(1).lower()} ({re.sub(r'/\s+', '/', m.group(2).strip())})"
+    m = re.search(r"Nombre:\s*([^,\n]+),\s*Hoja:\s*([\w-]+)", t)
+    if m:
+        return f"Vuelo fotográfico: {m.group(1).strip()}, hoja {m.group(2)}"
+    return n or ident or "Zona"
 
 
 def vigente(p, fecha):

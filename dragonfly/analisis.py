@@ -19,8 +19,15 @@ URL_INTERIOR = ("https://www.interior.gob.es/opencms/es/servicios-al-ciudadano/"
                 "comunicacion-operaciones-de-aeronaves-pilotadas-por-control-remoto-uas/")
 
 
-def runs(mask, km):
-    """[(km inicial, km final)] de los tramos donde mask es cierto."""
+def runs(mask, km, hueco=0):
+    """[(km inicial, km final)] de los tramos donde mask es cierto. hueco: tramos separados por menos de esos
+    puntos se unen (solo para listar avisos; los techos se calculan punto a punto)."""
+    if hueco:
+        mask = np.asarray(mask, bool).copy()
+        idx = np.flatnonzero(mask)
+        for a, b in zip(idx[:-1], idx[1:]):
+            if 1 < b - a <= hueco + 1:
+                mask[a:b] = True
     sal, ini = [], None
     for i, v in enumerate(mask):
         if v and ini is None:
@@ -76,11 +83,30 @@ def analizar(gpx, nombre, fecha=None, aviso=print):
             m &= ~(r["upper"] < ter)              # la zona queda por debajo del terreno: no aplica
         if not m.any():
             continue
-        z = {"n": len(lista) + 1, "nombre": (p.get("name") or "").strip() or p.get("identifier") or "Zona",
+        nom_z = zonas.nombre(p, r)
+        clave = (nom_z, p.get("identifier"), r["clase"], r.get("techo"), r["texto"])
+        igual = next((x for x in lista if x["_clave"] == clave), None)
+        if igual:                                  # la misma zona partida en varios polígonos (p. ej. ADIF): una sola
+            igual["_mask"] |= m
+            igual["_geom"] = igual["_geom"].union(g)
+            mm = igual["_mask"]
+            igual["tramos"] = runs(mm, km)
+            igual["ter_min"], igual["ter_max"] = float(np.nanmin(ter[mm])), float(np.nanmax(ter[mm]))
+            if r["clase"] == "amsl":
+                v = r["techo"] - ter
+                igual["margen_min"], igual["margen_max"] = float(np.nanmin(v[mm])), float(np.nanmax(v[mm]))
+            li = lista.index(igual)
+        z = {"n": len(lista) + 1, "nombre": nom_z, "_clave": clave,
              "ident": p.get("identifier"), "capa": capa, "motivo": p.get("reasons"), "regla": r,
              "email": p.get("email"), "telefono": p.get("phone"), "web": p.get("siteURL"),
              "tramos": runs(m, km), "ter_min": float(np.nanmin(ter[m])), "ter_max": float(np.nanmax(ter[m])),
              "temporal": bool(p.get("startDateTime") or p.get("endDateTime"))}
+        if igual:
+            if r["clase"] in ("coordinar", "agl", "amsl"):
+                v = np.zeros(n) if r["clase"] == "coordinar" else np.full(n, r["techo"]) if r["clase"] == "agl" else r["techo"] - ter
+                upd = m & (v < techo)
+                techo[upd], limita[upd] = v[upd], li
+            continue
         if r["clase"] in ("coordinar", "agl", "amsl"):
             if r["clase"] == "coordinar":
                 v = np.zeros(n)
@@ -115,14 +141,23 @@ def analizar(gpx, nombre, fecha=None, aviso=print):
     for g, info in enp:
         m = shapely.contains_xy(g, lon, lat)
         if m.any() and not any(x["nombre"] == info["nombre"] and x["tipo"] == info["tipo"] for x in naturales):
-            naturales.append({**info, "tramos": runs(m, km), "_mask": m, "_geom": g})
+            naturales.append({**info, "tramos": runs(m, km, 6), "_mask": m, "_geom": g})
         elif m.any():
             x = next(x for x in naturales if x["nombre"] == info["nombre"] and x["tipo"] == info["tipo"])
             x["_mask"] |= m
-            x["tramos"] = runs(x["_mask"], km)
+            x["tramos"] = runs(x["_mask"], km, 6)
     nat_m = np.zeros(n, bool)
     for x in naturales:
         nat_m |= x["_mask"]
+
+    def cerrar(mk):
+        mk = mk.copy()
+        idx = np.flatnonzero(mk)
+        for a, b in zip(idx[:-1], idx[1:]):
+            if 1 < b - a <= 7:
+                mk[a:b] = True
+        return mk
+    urb_m, nat_m, foto, aerom = cerrar(urb_m), cerrar(nat_m), cerrar(foto), cerrar(aerom)
 
     # tramos homogéneos
     def letras(i):
@@ -160,6 +195,17 @@ def analizar(gpx, nombre, fecha=None, aviso=print):
                       "techo_abs": z["regla"].get("techo") if z and z["regla"]["clase"] == "amsl" else None,
                       "avisos": "".join(av)})
 
+    unidas = []
+    for f in filas:                        # filas seguidas con la misma zona, situación y avisos: una sola
+        u = unidas[-1] if unidas else None
+        if u and u["zona"] == f["zona"] and u["estado"] == f["estado"] and u["avisos"] == f["avisos"] \
+                and f["km_ini"] - u["km_fin"] <= 0.15:
+            u.update(km_fin=f["km_fin"], ter_min=min(u["ter_min"], f["ter_min"]), ter_max=max(u["ter_max"], f["ter_max"]),
+                     techo_min=min(u["techo_min"], f["techo_min"]), techo_max=max(u["techo_max"], f["techo_max"]))
+        else:
+            unidas.append(f)
+    filas = unidas
+
     lim_pt = np.where(techo <= 0, 0, np.where(techo < TECHO_ABIERTA, 1, 2))
     paso = float(km[1] - km[0]) if n > 1 else 0
     res = {"version": VERSION, "nombre": nombre, "gpx": str(gpx), "fecha": fecha.isoformat() if fecha else None,
@@ -171,9 +217,9 @@ def analizar(gpx, nombre, fecha=None, aviso=print):
            "de_hecho": runs(neg, km), "tramos": filas,
            "zonas": [{k: v for k, v in z.items() if not k.startswith("_")} for z in lista],
            "naturales": [{k: v for k, v in x.items() if not k.startswith("_")} for x in naturales],
-           "urbano": runs(urb_m, km), "urbano_error": err_urb,
+           "urbano": runs(urb_m, km, 6), "urbano_error": err_urb,
            "urbano_texto": zonas.texto((urbano_enaire or {}).get("description") or ""),
-           "foto": runs(foto, km), "aeromodelismo": runs(aerom, km), "url_interior": URL_INTERIOR}
+           "foto": runs(foto, km, 6), "aeromodelismo": runs(aerom, km, 6), "url_interior": URL_INTERIOR}
     if fecha:
         lim = fecha - timedelta(days=5)
         res["comunicar_antes"] = lim.isoformat()

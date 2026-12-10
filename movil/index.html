@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DragonFly móvil</title>
+<meta name="description" content="Restricciones para volar el dron a lo largo de tu ruta, también sin cobertura.">
+<meta name="theme-color" content="#0d3d57">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-192.png">
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="cabecera">
+  <img src="icono-192.png" alt="" width="34" height="34">
+  <div><b>DragonFly móvil</b><small>Restricciones para volar el dron en tu ruta</small></div>
+</header>
+
+<!-- ---------- rutas guardadas -->
+<main id="pantalla-lista">
+  <p id="aviso-lista" class="aviso" hidden></p>
+  <section id="lista" aria-live="polite"></section>
+  <p><label class="boton principal" for="archivo"><span aria-hidden="true">＋</span> Añadir una ruta</label>
+     <input type="file" id="archivo" accept=".gpx,.json,application/gpx+xml,application/json,application/octet-stream" hidden></p>
+  <details class="ayuda">
+    <summary>Cómo se usa</summary>
+    <ol>
+      <li><b>Con cobertura</b> (en casa, antes de salir): pulsa <b>Añadir una ruta</b> y elige un GPX o el archivo <code>.venb.json</code> que crea VenB con «Llevar al móvil». Pon la fecha del vuelo y pulsa <b>Descargar zonas</b>: DragonFly móvil descarga de ENAIRE las zonas de dron y los espacios naturales a menos de 2 km del track y los guarda en el móvil.</li>
+      <li><b>En la ruta, sin cobertura</b>: abre la ruta y pulsa <b>📍 Estoy aquí</b> o toca un sitio del mapa. Verás si puedes volar allí y hasta qué altura, las zonas cercanas y lo que cambia en los kilómetros siguientes.</li>
+      <li><b>El mapa de fondo</b> es el que VenB móvil guardó con esa ruta. DragonFly móvil no descarga mapas: si una zona no está guardada en VenB móvil, se ve el track sin fondo.</li>
+      <li><b>La altitud del terreno</b> es la del track (en los archivos de VenB, la del MDT05 del IGN). Fuera del track se toma la del punto más cercano de la ruta.</li>
+      <li><b>No se comprueban las zonas urbanas.</b> Volar sobre o junto a un núcleo urbano exige comunicarlo al Ministerio del Interior con 5 días naturales de antelación.</li>
+    </ol>
+    <p>Tu posición se calcula en el móvil y no se envía a ningún sitio.</p>
+  </details>
+  <p class="legal">Información orientativa: la víspera del vuelo, consulta <a href="https://drones.enaire.es/" target="_blank" rel="noopener">ENAIRE Drones</a> (NOTAM y zonas temporales). Categoría abierta: vuelo a la vista y como máximo 120 m sobre el suelo.</p>
+</main>
+
+<!-- ---------- una ruta -->
+<main id="pantalla-ruta" hidden>
+  <div id="barra-ruta">
+    <button type="button" id="volver" aria-label="Volver a las rutas">←</button>
+    <div class="titulo"><b id="ruta-nombre"></b><small id="ruta-datos"></small></div>
+    <label class="fecha">Vuelo <input type="date" id="ruta-fecha"></label>
+  </div>
+  <div id="mapa"></div>
+  <p id="aviso-mapa" hidden>Esa zona no se ha descargado en local en la aplicación de navegación de rutas</p>
+  <div id="leyenda" aria-hidden="true"><span style="--c:#c62828">No / coordinar</span><span style="--c:#ef6c00">&lt; 60 m</span><span style="--c:#f9a825">60–119 m</span><span style="--c:#2e7d32">120 m</span></div>
+  <div id="botones-ruta">
+    <button type="button" class="boton principal" id="estoy-aqui"><span aria-hidden="true">📍</span> Estoy aquí</button>
+    <button type="button" class="boton" id="actualizar" title="Vuelve a descargar las zonas (hace falta cobertura)">↻ Zonas</button>
+  </div>
+  <p id="pista">Pulsa «Estoy aquí» o toca un sitio del mapa.</p>
+  <section id="resultado" hidden aria-live="polite">
+    <button type="button" id="cerrar-resultado" aria-label="Cerrar">✕</button>
+    <div id="resultado-cuerpo"></div>
+  </section>
+</main>
+
+<!-- ---------- añadir una ruta -->
+<dialog id="dlg-nueva" aria-labelledby="nueva-titulo">
+  <h2 id="nueva-titulo">Añadir una ruta</h2>
+  <p id="nueva-info"></p>
+  <label>Nombre <input type="text" id="nueva-nombre" maxlength="80"></label>
+  <label>Fecha del vuelo <input type="date" id="nueva-fecha"></label>
+  <p class="suave">Las zonas temporales se comprueban para esa fecha; se puede cambiar después sin conexión.</p>
+  <progress id="nueva-barra" max="100" hidden></progress>
+  <p id="nueva-estado" class="suave" aria-live="polite"></p>
+  <p class="botones"><button type="button" class="boton principal" id="nueva-guardar">Descargar zonas y guardar</button>
+     <button type="button" class="boton" id="nueva-cancelar">Cancelar</button></p>
+</dialog>
+
+<footer id="pie">DragonFly móvil <span id="version"></span> · © José A. Jiménez (<a href="https://www.vivirenbici.es" target="_blank" rel="noopener">vivirenbici.es</a>) · Licencia <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a> · Zonas: ENAIRE · Mapas: los guardados por VenB móvil (IGN, OpenTopoMap)</footer>
+
+<script>const VERSION_APP = "__VERSION__";</script>
+<script src="leaflet.js"></script>
+<script src="motor.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

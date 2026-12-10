@@ -1,5 +1,12 @@
 # Cambios de DragonFly
 
+## 1.03 (10/12/2026)
+
+- **DragonFly móvil (nuevo):** aplicación para el móvil en https://www.vivirenbici.es/uploads/dragonfly/, que se instala desde el navegador. Abre un GPX o el archivo `.venb.json` de VenB («Llevar al móvil»), descarga con cobertura las zonas de dron de ENAIRE y los espacios naturales a menos de 2 km del track y, ya sin cobertura, dice al momento si puedes volar donde estás (o en cualquier sitio que toques del mapa) y hasta qué altura, qué zonas hay en ese punto y a menos de 1 km y qué cambia en los 5 km siguientes de la ruta. Usa las mismas reglas que DragonFly de escritorio (comprobado punto a punto con `scripts/probar_motor.py`). No descarga mapas: usa los que VenB móvil guardó con la ruta. No comprueba las zonas urbanas: avisa de la comunicación al Ministerio del Interior.
+- **Informe más claro:** una zona que ENAIRE da en muchos polígonos (las de ADIF, por ejemplo) sale una sola vez, con todos sus tramos; las zonas que solo traen un código tienen un nombre legible («Infraestructuras ferroviarias (ADIF/ADIF AV)», «Vuelo fotográfico: Madrid, hoja 0559-1»); los avisos ya no se trocean en tramos de 25 m y la tabla de tramos une los seguidos iguales. Con la ruta de prueba, el PDF pasa de 11 a 7 páginas. Los cálculos no cambian.
+- Nombre de la ZEPA sin el «- ZEPA» repetido.
+- Una altura escrita en «pies» en el texto de ENAIRE se pasa a metros (antes solo «ft»).
+
 ## 1.02 (10/12/2026)
 
 - Notificación en el escritorio si otro programa ocupa el puerto 8868 (antes no arrancaba y solo quedaba en el registro).

@@ -262,7 +262,7 @@ def _pdf(res, carpeta, prop_mapa):
     hz += [PageBreak(), Paragraph("Zonas que cruza la ruta", st["h"])]
     for z in res["zonas"]:
         r = z["regla"]
-        b = [Paragraph(f"{z['n']}. {E(z['nombre'])}" + (f" ({E(z['ident'])})" if z["ident"] else "") +
+        b = [Paragraph(f"{z['n']}. {E(z['nombre'])}" + (f" ({E(z['ident'])})" if z["ident"] and z["ident"] not in z["nombre"] else "") +
                        (" · temporal" if z["temporal"] else ""), st["h3"]),
              Paragraph(f"<b>Km:</b> {fkm(z['tramos'])} · <b>Terreno:</b> {z['ter_min']:.0f}–{z['ter_max']:.0f} m", st["p"]),
              Paragraph(f"<b>Regla:</b> {E(r['desc'])}", st["p"])]

@@ -68,3 +68,12 @@ scripts/manuales.sh
 ```
 
 Hay que ejecutarlo en cada versión antes de etiquetarla.
+
+## 9. DragonFly móvil (desarrollo)
+
+El código está en `movil/` (`motor.js` tiene las reglas de `zonas.py` y `analisis.py`: si cambia una, hay que cambiar la otra).
+
+- Comprobar que los dos motores coinciden: `~/.venb/python/venb/bin/python scripts/probar_motor.py <ruta.gpx> [AAAA-MM-DD]` (debe decir «IGUALES»).
+- ZIP para el blog: `scripts/movil.sh` → `DragonFly-movil-X.YZ.zip` junto a `DragonFly-app/`, con la carpeta `dragonfly/`. En Plesk, súbelo a `uploads/` del sitio y extráelo con «Reemplazar»: queda en `https://www.vivirenbici.es/uploads/dragonfly/`.
+- Después, `scripts/movil.sh comprobar` compara lo publicado con el ZIP.
+- Los móviles se actualizan solos cuando cambia la versión (`sw.js`): basta con abrir la aplicación con cobertura, cerrarla y volver a abrirla.
