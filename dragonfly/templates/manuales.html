@@ -1,4 +1,11 @@
-{% extends "base.html" %}{% block titulo %}DragonFly · Manuales{% endblock %}{% block cuerpo %}
+{% extends "base.html" %}{% block titulo %}DragonFly · Manuales<h2>Licencia</h2>
+<p>DragonFly © José A. Jiménez (<a href="https://www.vivirenbici.es" target="_blank">vivirenbici.es</a>).
+<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es" target="_blank">Creative Commons Atribución-NoComercial-CompartirIgual 4.0 Internacional</a>.
+Puedes distribuirla y modificarla citando al autor y con esta misma licencia, pero no con fines comerciales. El icono, creado por el autor,
+está incluido en la licencia. Tus informes y datos no forman parte de la aplicación. Los datos de ENAIRE, del IGN y de OpenStreetMap
+tienen sus propias licencias.</p>
+<p class="pq">Texto completo: <a href="/licencia" target="_blank">LICENSE.md</a> · <a href="/licencia/legal" target="_blank">texto legal</a>.</p>
+{% endblock %}{% block cuerpo %}
 <h2>Manuales</h2>
 <table><tr><th>Manual</th><th></th></tr>
 {% for k, m in manuales.items() %}<tr><td>{{ m[1] }}</td><td class="acciones">
@@ -10,6 +17,13 @@
 {% if ac.buscando %}buscando…{% elif ac.ultima %}<b>{{ ac.ultima }}</b>{% else %}—{% endif %}
 {% if ac.comprobado %}<span class="pq">(comprobado el {{ fecha_hora(ac.comprobado) }}{% if ac.error %}; sin respuesta de GitHub: {{ ac.error }}{% endif %})</span>{% endif %}</p>
 <form method="post" action="/actualizaciones/buscar"><button>Buscar ahora</button></form>
-<p class="pq">DragonFly busca versiones nuevas al arrancar y cada 4 horas en <a href="https://github.com/jj99211/DragonFly/releases" target="_blank">GitHub</a>.
+<p class="pq">DragonFly busca versiones nuevas al arrancar, en <a href="https://github.com/jj99211/DragonFly/releases" target="_blank">GitHub</a>.
 Si hay una, aparece el botón «Actualizar» en la cabecera.</p>
+<h2>Licencia</h2>
+<p>DragonFly © José A. Jiménez (<a href="https://www.vivirenbici.es" target="_blank">vivirenbici.es</a>).
+<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es" target="_blank">Creative Commons Atribución-NoComercial-CompartirIgual 4.0 Internacional</a>.
+Puedes distribuirla y modificarla citando al autor y con esta misma licencia, pero no con fines comerciales. El icono, creado por el autor,
+está incluido en la licencia. Tus informes y datos no forman parte de la aplicación. Los datos de ENAIRE, del IGN y de OpenStreetMap
+tienen sus propias licencias.</p>
+<p class="pq">Texto completo: <a href="/licencia" target="_blank">LICENSE.md</a> · <a href="/licencia/legal" target="_blank">texto legal</a>.</p>
 {% endblock %}

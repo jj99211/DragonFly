@@ -1,5 +1,7 @@
 # Manual de usuario de DragonFly
 
+DragonFly © José A. Jiménez ([vivirenbici.es](https://www.vivirenbici.es)). Licencia [Creative Commons BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es).
+
 DragonFly toma una ruta (del planificador de VenB o un GPX cualquiera) y te dice, kilómetro a kilómetro, **hasta qué altura puedes volar el dron**, dónde está prohibido y qué avisos hay (zona urbana, espacio natural, vuelo fotográfico, aeromodelismo). El resultado es un informe en PDF con mapa, perfil, tabla de tramos y la ficha de cada zona con sus contactos.
 
 El documento es **orientativo**. La víspera del vuelo consulta siempre ENAIRE Drones (NOTAM y zonas temporales).
@@ -76,11 +78,15 @@ Hace falta conexión a internet para analizar. Las descargas se guardan en `Drag
 
 ## 6. Versiones nuevas
 
-DragonFly busca versiones nuevas en GitHub al arrancar y cada 4 horas. Si hay una, aparece un aviso en la cabecera con el botón **Actualizar**: la descarga, comprueba que llega entera y sin alterar, se cierra, se instala y se vuelve a abrir sola. La página se recarga cuando está lista. Tus informes y la caché no se tocan.
+DragonFly busca versiones nuevas en GitHub cada vez que arranca. Si hay una, aparece un aviso en la cabecera con el botón **Actualizar**: la descarga, comprueba que llega entera y sin alterar, se cierra, se instala y se vuelve a abrir sola. La página se recarga cuando está lista. Tus informes y la caché no se tocan.
 
 En **Manuales** → **Versiones** ves la versión instalada y la última publicada, y puedes **Buscar ahora**.
 
-## 7. Problemas
+## 7. Licencia
+
+DragonFly, sus manuales y su icono se distribuyen bajo la licencia **Creative Commons Atribución-NoComercial-CompartirIgual 4.0 Internacional (CC BY-NC-SA 4.0)**: puedes copiarla, distribuirla y modificarla citando al autor y con esta misma licencia, pero no con fines comerciales. Tus informes y datos no forman parte de la aplicación. Los datos de ENAIRE, del IGN (CC BY 4.0) y de OpenStreetMap (ODbL) tienen sus propias licencias. El texto completo está en `LICENSE.md` y `LEGALCODE.txt`, y en **Manuales** → **Licencia**.
+
+## 8. Problemas
 
 - **La página no se abre**: espera unos segundos y recarga. Mira `DragonFly-datos/dragonfly.log`.
 - **«No se han podido comprobar las zonas urbanas»**: los servidores de OpenStreetMap estaban saturados. Repite el análisis más tarde; lo ya descargado queda en la caché 30 días.

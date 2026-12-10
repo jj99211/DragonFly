@@ -1,6 +1,7 @@
 """Zonas urbanas junto al track, de OpenStreetMap (Overpass): núcleos, polígonos y parques.
 Se consulta por cajas que cubren unos 8 km de track cada una (así un polígono grande que contiene el track también sale),
-con reintentos y caché en DragonFly-datos/cache/overpass."""
+con reintentos y caché en DragonFly-datos/cache/overpass.
+DragonFly © José A. Jiménez (https://www.vivirenbici.es). Licencia CC BY-NC-SA 4.0."""
 import hashlib
 import json
 import time

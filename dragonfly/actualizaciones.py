@@ -1,11 +1,12 @@
 """Versiones nuevas desde GitHub (como VenB): aviso en la cabecera y botón «Actualizar».
-- Comprobar: al arrancar y como mucho cada CADA_H horas (o con «Buscar ahora» en Manuales), pide a la API pública
+- Comprobar: solo al arrancar (o con «Buscar ahora» en Manuales), pide a la API pública
   de GitHub la última versión publicada (Releases de REPO) y busca en ella DragonFly-X.YZ.zip. Sin clave ni cuenta.
   El resultado se guarda en DragonFly-datos/actualizacion.json.
 - Actualizar: descarga el ZIP a DragonFly-datos/actualizar/, comprueba tamaño y huella SHA-256 (la que publica
   GitHub), lo descomprime y lanza su instalar.sh --actualizar en una sesión aparte. DragonFly se cierra; el instalador
   espera a que quede libre el puerto, copia la versión nueva, rehace los lanzadores y vuelve a arrancar DragonFly sin
-  abrir otra pestaña: la página de espera se recarga sola."""
+  abrir otra pestaña: la página de espera se recarga sola.
+DragonFly © José A. Jiménez (https://www.vivirenbici.es). Licencia CC BY-NC-SA 4.0."""
 import hashlib
 import json
 import os
@@ -23,7 +24,6 @@ REPO = "jj99211/DragonFly"
 API = os.environ.get("DRAGONFLY_GITHUB_API", "https://api.github.com")
 ESTADO = DATOS / "actualizacion.json"
 TRABAJO = DATOS / "actualizar"
-CADA_H = 4
 AGENTE = {"User-Agent": "DragonFly", "Accept": "application/vnd.github+json"}
 _hilo = None
 _descarga = {"fase": "", "error": "", "hecho": 0, "total": 0}
@@ -79,11 +79,9 @@ def comprobar():
     return e
 
 
-def en_segundo_plano(forzar=False):
+def en_segundo_plano():
     global _hilo
     if _hilo and _hilo.is_alive():
-        return
-    if not forzar and time.time() - _leer().get("comprobado", 0) < CADA_H * 3600:
         return
     _hilo = threading.Thread(target=comprobar, daemon=True)
     _hilo.start()

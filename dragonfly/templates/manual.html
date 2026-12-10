@@ -2,5 +2,5 @@
 {% if not pdf %}<div class="acciones"><a class="boton" href="/manuales">Manuales</a>
 <a class="boton" href="/manual/{{ doc }}.pdf" target="_blank">PDF</a></div>{% endif %}
 <article class="manual">{{ html|safe }}</article>
-{% if pdf %}<p class="pq">DragonFly {{ VERSION }}</p>{% endif %}
+{% if pdf %}<p class="pq">DragonFly {{ VERSION }} · © José A. Jiménez (https://www.vivirenbici.es) · Licencia Creative Commons BY-NC-SA 4.0</p>{% endif %}
 {% endblock %}

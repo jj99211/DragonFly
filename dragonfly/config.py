@@ -1,8 +1,9 @@
-"""Rutas y constantes de DragonFly."""
+"""Rutas y constantes de DragonFly.
+DragonFly © José A. Jiménez (https://www.vivirenbici.es). Licencia CC BY-NC-SA 4.0."""
 import os
 from pathlib import Path
 
-VERSION = "1.00"
+VERSION = "1.01"
 PUERTO = 8868
 APP = Path(__file__).resolve().parent
 DATOS = Path(os.environ.get("DRAGONFLY_DATOS", "/ARCHIVOS/14_APLICACIONES/DragonFly/DragonFly-datos"))

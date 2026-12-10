@@ -1,4 +1,5 @@
-"""Altitud del terreno: MDT05 del IGN por WCS (como VenB), con caché en DragonFly-datos/cache/mdt05."""
+"""Altitud del terreno: MDT05 del IGN por WCS (como VenB), con caché en DragonFly-datos/cache/mdt05.
+DragonFly © José A. Jiménez (https://www.vivirenbici.es). Licencia CC BY-NC-SA 4.0."""
 import json
 import math
 import urllib.request

@@ -39,3 +39,6 @@ header nav form { margin: 0; }
 .impreso main { max-width: none; padding: 0 8px; }
 .impreso .manual { max-width: none; }
 @media print { header nav, .nueva { display: none; } }
+footer { max-width: 1100px; margin: 0 auto; padding: 12px 24px 24px; color: #666; font-size: 12px; border-top: 1px solid #e2e2e2; }
+footer a { color: inherit; }
+.impreso footer { display: none; }

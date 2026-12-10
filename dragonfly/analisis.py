@@ -1,4 +1,5 @@
-"""Análisis de una ruta: techo de vuelo en cada punto y avisos (urbano, espacios naturales, foto, aeromodelismo)."""
+"""Análisis de una ruta: techo de vuelo en cada punto y avisos (urbano, espacios naturales, foto, aeromodelismo).
+DragonFly © José A. Jiménez (https://www.vivirenbici.es). Licencia CC BY-NC-SA 4.0."""
 import json
 import re
 from datetime import date, datetime, timedelta

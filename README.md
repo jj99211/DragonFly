@@ -19,3 +19,7 @@ Requiere el Python de VenB (`~/.venb/python/venb`).
 ```
 
 La aplicación se actualiza sola desde las [Releases](https://github.com/jj99211/DragonFly/releases).
+
+## Licencia
+
+DragonFly © José A. Jiménez ([vivirenbici.es](https://www.vivirenbici.es)). Código, manuales e icono bajo [Creative Commons BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es): ver [LICENSE.md](dragonfly/LICENSE.md) y el texto legal en [LICENSE](LICENSE). Los datos de ENAIRE, IGN y OpenStreetMap tienen sus propias licencias.

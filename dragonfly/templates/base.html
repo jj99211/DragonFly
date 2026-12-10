@@ -9,4 +9,6 @@
 {% set nv = nueva_version() %}{% if nv and not pdf %}<div class="nueva">Hay una versión nueva: <b>{{ nv.version }}</b>.
 {% if no_actualizable() %}No se puede actualizar sola ({{ no_actualizable() }}). <a href="{{ nv.pagina }}" target="_blank">Descargar</a>
 {% else %}<form method="post" action="/actualizar"><button class="principal">Actualizar</button></form>{% endif %}</div>{% endif %}
-<main>{% block cuerpo %}{% endblock %}</main></body></html>
+<main>{% block cuerpo %}{% endblock %}</main>
+<footer>DragonFly {{ VERSION }}, de <a href="https://www.vivirenbici.es">José A. Jiménez</a> (<a href="https://www.vivirenbici.es">vivirenbici.es</a>).
+Licencia <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es">CC BY-NC-SA 4.0</a>. Tus datos se quedan en este ordenador.</footer></body></html>

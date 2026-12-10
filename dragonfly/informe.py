@@ -1,4 +1,5 @@
-"""Mapa y perfil (SVG + PNG con matplotlib) y documento PDF (reportlab), sobrio."""
+"""Mapa y perfil (SVG + PNG con matplotlib) y documento PDF (reportlab), sobrio.
+DragonFly © José A. Jiménez (https://www.vivirenbici.es). Licencia CC BY-NC-SA 4.0."""
 import io
 import math
 import urllib.request

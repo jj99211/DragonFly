@@ -1,4 +1,5 @@
-"""Rutas de VenB (solo lectura) y lectura de GPX."""
+"""Rutas de VenB (solo lectura) y lectura de GPX.
+DragonFly © José A. Jiménez (https://www.vivirenbici.es). Licencia CC BY-NC-SA 4.0."""
 import json
 import math
 import xml.etree.ElementTree as ET

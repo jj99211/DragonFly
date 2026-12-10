@@ -1,4 +1,5 @@
-"""DragonFly: aplicación web local (127.0.0.1:8868)."""
+"""DragonFly: aplicación web local (127.0.0.1:8868).
+DragonFly © José A. Jiménez (https://www.vivirenbici.es). Licencia CC BY-NC-SA 4.0 (ver LICENSE.md)."""
 import json
 import os
 import subprocess
@@ -120,7 +121,6 @@ MANUALES = {"usuario": ("manual.md", "Manual de usuario", "Manual_DragonFly.pdf"
 
 @app.route("/manuales")
 def manuales():
-    AC.en_segundo_plano()
     return render_template("manuales.html", manuales=MANUALES, ac=AC.estado(),
                            pdfs={k: (APP / "manual" / v[2]).exists() for k, v in MANUALES.items()})
 
@@ -141,7 +141,7 @@ def manual_pdf(doc):
 
 @app.post("/actualizaciones/buscar")
 def actualizaciones_buscar():
-    AC.en_segundo_plano(forzar=True)
+    AC.en_segundo_plano()
     time.sleep(3)
     return redirect(url_for("manuales"))
 
@@ -158,6 +158,13 @@ def actualizar():
 @app.route("/actualizar/estado")
 def actualizar_estado():
     return jsonify(AC.progreso())
+
+
+@app.route("/licencia")
+@app.route("/licencia/legal")
+def licencia():
+    f = "LEGALCODE.txt" if request.path.endswith("/legal") else "LICENSE.md"
+    return send_from_directory(APP, f, mimetype="text/plain; charset=utf-8")
 
 
 @app.route("/ping")

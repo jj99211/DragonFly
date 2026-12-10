@@ -1,5 +1,7 @@
 # Manual de instalación de DragonFly
 
+DragonFly © José A. Jiménez ([vivirenbici.es](https://www.vivirenbici.es)). Licencia [Creative Commons BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es).
+
 DragonFly es una aplicación web local: un pequeño servidor en Python (Flask) que solo escucha en `127.0.0.1:8868` y se usa desde el navegador. Funciona en Linux.
 
 ## 1. Requisitos
@@ -51,7 +53,7 @@ Borra `/ARCHIVOS/14_APLICACIONES/DragonFly/` (con los datos, si ya no los quiere
 
 1. Sube `VERSION` en `dragonfly/config.py` y anota los cambios en `CAMBIOS.md`.
 2. Haz commit.
-3. Ejecuta `scripts/publicar.sh`: genera los manuales en PDF, crea el ZIP `DragonFly-X.YZ.zip`, etiqueta `vX.YZ` y crea la Release en GitHub con el ZIP y los manuales. Las instalaciones la verán en unas horas como mucho.
+3. Ejecuta `scripts/publicar.sh`: genera los manuales en PDF, crea el ZIP `DragonFly-X.YZ.zip`, etiqueta `vX.YZ` y crea la Release en GitHub con el ZIP y los manuales. Las instalaciones la verán la próxima vez que arranquen.
 
 ## 7. Manuales en PDF
 

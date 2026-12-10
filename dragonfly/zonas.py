@@ -1,4 +1,5 @@
-"""Zonas geográficas UAS y espacios naturales de ENAIRE, y la regla de altura de cada zona."""
+"""Zonas geográficas UAS y espacios naturales de ENAIRE, y la regla de altura de cada zona.
+DragonFly © José A. Jiménez (https://www.vivirenbici.es). Licencia CC BY-NC-SA 4.0."""
 import html
 import json
 import re

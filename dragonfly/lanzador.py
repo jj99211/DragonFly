@@ -1,4 +1,5 @@
-"""Arranca DragonFly (si no está ya en marcha) y abre el navegador."""
+"""Arranca DragonFly (si no está ya en marcha) y abre el navegador.
+DragonFly © José A. Jiménez (https://www.vivirenbici.es). Licencia CC BY-NC-SA 4.0."""
 import sys
 import threading
 import urllib.request
