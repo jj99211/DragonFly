@@ -16,6 +16,7 @@ if [ "${1:-}" = "comprobar" ]; then
     mal=0
     for f in "$TMP"/dragonfly/*; do
         n="$(basename "$f")"
+        case "$n" in *.txt) echo "(sin comprobar: $n; el servidor no sirve .txt)"; continue;; esac
         r="$(curl -fsS "$URL/$n" | md5sum | cut -c1-32 || true)"
         l="$(md5sum < "$f" | cut -c1-32)"
         if [ "$r" = "$l" ]; then echo "igual   $n"; else echo "DISTINTO $n"; mal=1; fi
