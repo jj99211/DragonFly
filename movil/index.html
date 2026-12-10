@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>DragonFly móvil</title>
-<meta name="description" content="Restricciones para volar el dron a lo largo de tu ruta, también sin cobertura.">
+<meta name="description" content="Restricciones para volar el dron donde estás o a lo largo de tu ruta, también sin cobertura.">
 <meta name="theme-color" content="#0d3d57">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icono-192.png">
@@ -15,12 +15,18 @@
 <body>
 <header id="cabecera">
   <img src="icono-192.png" alt="" width="34" height="34">
-  <div><b>DragonFly móvil</b><small>Restricciones para volar el dron en tu ruta</small></div>
+  <div><b>DragonFly móvil</b><small>Restricciones para volar el dron</small></div>
 </header>
 
 <!-- ---------- rutas guardadas -->
 <main id="pantalla-lista">
   <p id="aviso-lista" class="aviso" hidden></p>
+  <section id="aqui-caja">
+    <button type="button" class="boton principal grande" id="volar-aqui"><span aria-hidden="true">📍</span> Volar aquí</button>
+    <p class="suave">Sin ruta: comprueba al momento si puedes volar donde estás. Descarga las zonas de ENAIRE, la altitud del terreno y un mapa básico del IGN de unos 5 km a tu alrededor (hace falta cobertura; después funciona sin ella).</p>
+    <div id="lugar-guardado"></div>
+  </section>
+  <h2 class="seccion">Rutas</h2>
   <section id="lista" aria-live="polite"></section>
   <section id="venb" hidden>
     <h2 class="seccion">En VenB móvil</h2>
@@ -34,8 +40,9 @@
     <ol>
       <li><b>Con cobertura</b> (en casa, antes de salir): pulsa <b>Añadir una ruta</b> y elige un GPX o el archivo <code>.venb.json</code> que crea VenB con «Llevar al móvil». Las rutas que ya tengas en VenB móvil salen abajo, en «En VenB móvil»: pulsa <b>Añadir</b>. Pon la fecha del vuelo y pulsa <b>Descargar zonas</b>: DragonFly móvil descarga de ENAIRE las zonas de dron y los espacios naturales a menos de 2 km del track y los guarda en el móvil.</li>
       <li><b>En la ruta, sin cobertura</b>: abre la ruta y pulsa <b>📍 Estoy aquí</b> o toca un sitio del mapa. Verás si puedes volar allí y hasta qué altura, las zonas cercanas y lo que cambia en los kilómetros siguientes.</li>
-      <li><b>El mapa de fondo</b> es el que VenB móvil guardó con esa ruta. DragonFly móvil no descarga mapas: si una zona no está guardada en VenB móvil, se ve el track sin fondo.</li>
-      <li><b>La altitud del terreno</b> es la del track (en los archivos de VenB, la del MDT05 del IGN). Fuera del track se toma la del punto más cercano de la ruta.</li>
+      <li><b>Sin ruta: 📍 Volar aquí.</b> Con cobertura, busca tu posición y descarga lo de unos 5 km a tu alrededor: zonas, altitud del terreno (MDT05 del IGN) y un mapa básico del IGN. Mueve y amplía el mapa con los dedos; toca otro sitio para consultarlo (fuera del círculo se descarga su zona). <b>⌖</b> vuelve a tu posición. Se guardan las últimas 6 zonas; las más antiguas se borran solas, nunca la de tu posición.</li>
+      <li><b>El mapa de fondo de las rutas</b> es el que VenB móvil guardó con esa ruta: para las rutas, DragonFly móvil no descarga mapas. Si una zona no está guardada en VenB móvil, se ve el track sin fondo.</li>
+      <li><b>La altitud del terreno</b> en las rutas es la del track (en los archivos de VenB, la del MDT05 del IGN). Fuera del track se toma la del punto más cercano de la ruta.</li>
       <li><b>No se comprueban las zonas urbanas.</b> Volar sobre o junto a un núcleo urbano exige comunicarlo al Ministerio del Interior con 5 días naturales de antelación.</li>
     </ol>
     <p>Tu posición se calcula en el móvil y no se envía a ningún sitio.</p>
@@ -51,10 +58,11 @@
     <label class="fecha">Vuelo <input type="date" id="ruta-fecha"></label>
   </div>
   <div id="mapa"></div>
-  <p id="aviso-mapa" hidden>Esa zona no se ha descargado en local en la aplicación de navegación de rutas</p>
+  <p id="aviso-mapa" hidden></p>
   <div id="leyenda" aria-hidden="true"><span style="--c:#c62828">No / coordinar</span><span style="--c:#ef6c00">&lt; 60 m</span><span style="--c:#f9a825">60–119 m</span><span style="--c:#2e7d32">120 m</span></div>
   <div id="botones-ruta">
     <button type="button" class="boton principal" id="estoy-aqui"><span aria-hidden="true">📍</span> Estoy aquí</button>
+    <button type="button" class="boton" id="centrar" title="Centrar el mapa en tu posición" aria-label="Centrar el mapa en tu posición" hidden>⌖</button>
     <button type="button" class="boton" id="actualizar" title="Vuelve a descargar las zonas (hace falta cobertura)">↻ Zonas</button>
   </div>
   <p id="pista">Pulsa «Estoy aquí» o toca un sitio del mapa.</p>
@@ -77,7 +85,7 @@
      <button type="button" class="boton" id="nueva-cancelar">Cancelar</button></p>
 </dialog>
 
-<footer id="pie">DragonFly móvil <span id="version"></span> · © José A. Jiménez (<a href="https://www.vivirenbici.es" target="_blank" rel="noopener">vivirenbici.es</a>) · Licencia <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a> · Zonas: ENAIRE · Mapas: los guardados por VenB móvil (IGN, OpenTopoMap)</footer>
+<footer id="pie">DragonFly móvil <span id="version"></span> · © José A. Jiménez (<a href="https://www.vivirenbici.es" target="_blank" rel="noopener">vivirenbici.es</a>) · Licencia <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a> · Zonas: ENAIRE · Terreno y mapa de «Volar aquí»: IGN · Mapas de las rutas: los guardados por VenB móvil (IGN, OpenTopoMap)</footer>
 
 <script>const VERSION_APP = "__VERSION__";</script>
 <script src="leaflet.js"></script>

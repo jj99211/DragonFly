@@ -1,5 +1,14 @@
 # Cambios de DragonFly
 
+## 1.05 (10/12/2026)
+
+- **DragonFly móvil: «📍 Volar aquí», sin ruta.** Con cobertura, busca tu posición y descarga lo de unos 5 km a tu alrededor: zonas de ENAIRE, altitud del terreno (MDT05 del IGN) y un mapa básico del IGN (unos 100 mapas pequeños, menos de 1 MB). En unos segundos dice si puedes volar allí y hasta qué altura.
+  - El mapa se mueve y amplía con los dedos. Si tocas otro sitio, lo consulta; fuera del círculo descargado, descarga su zona.
+  - **⌖** vuelve a centrar el mapa en tu posición.
+  - Se guardan las 6 últimas zonas y funciona sin cobertura. Las más antiguas se borran solas, nunca la de tu posición.
+  - Las mismas reglas de cálculo. El mapa de las rutas sigue siendo el de VenB móvil.
+- DragonFly de escritorio no cambia (solo el número de versión).
+
 ## 1.04 (10/12/2026)
 
 - **DragonFly móvil ve las rutas de VenB móvil:** las rutas que tengas guardadas en VenB móvil en ese mismo móvil salen en la pantalla de rutas, en «En VenB móvil», con un botón **Añadir**: ya no hace falta elegir el archivo. Toma la hora de salida que pusiste en VenB móvil. Solo se leen: en VenB móvil no cambia nada.

@@ -1,6 +1,6 @@
 // DragonFly móvil: la aplicación funciona sin conexión. Se actualiza ENTERA y de una vez: cuando cambia este fichero
 // (VERSION cambia con cada versión), el navegador instala la copia nueva completa y se usa desde la vez siguiente.
-// Solo toca sus propias cachés («dragonfly-app-…» y «dragonfly-rutas»): las de VenB móvil (mismo dominio) se leen desde
+// Solo toca sus propias cachés («dragonfly-app-…»; «dragonfly-rutas» y «dragonfly-teselas» las lleva app.js): las de VenB móvil (mismo dominio) se leen desde
 // app.js y nunca se modifican ni se borran.
 // DragonFly © José A. Jiménez (https://www.vivirenbici.es). Licencia CC BY-NC-SA 4.0.
 const VERSION = "dragonfly-app-__VERSION__";

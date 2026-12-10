@@ -30,6 +30,9 @@ main { flex: 1; }
 .vacio { color: #666; }
 h2.seccion { font-size: 17px; margin: 18px 0 2px; }
 .ruta.venb { background: #f9fbfb; border-style: dashed; }
+#aqui-caja { margin-bottom: 6px; }
+.boton.grande { width: 100%; justify-content: center; font-size: 19px; padding: 14px; }
+#centrar { font-size: 20px; padding: 6px 14px; }
 
 /* pantalla de una ruta: mapa a toda la altura, botones abajo y el resultado encima */
 body.en-ruta #pie, body.en-ruta #cabecera { display: none; }

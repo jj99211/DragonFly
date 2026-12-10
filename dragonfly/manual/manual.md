@@ -88,12 +88,13 @@ Una aplicación para el móvil que dice, en plena ruta y sin cobertura, si puede
 
 1. **Antes de salir, con cobertura**: si la ruta está guardada en VenB móvil en ese mismo móvil, sale en **En VenB móvil**: pulsa **Añadir** (toma la hora de salida de VenB móvil). Si no, **＋ Añadir una ruta** y elige un GPX o el archivo `.venb.json` de VenB («Llevar al móvil»). Pon la fecha del vuelo y pulsa **Descargar zonas y guardar**: descarga de ENAIRE las zonas de dron y los espacios naturales a menos de 2 km del track (unos segundos).
 2. **En la ruta**: abre la ruta. El track sale coloreado como en el informe (rojo prohibido o con coordinación, naranja menos de 60 m, amarillo 60–119 m, verde 120 m). Pulsa **📍 Estoy aquí** o toca cualquier sitio del mapa: verás si puedes volar y hasta qué altura, las zonas en ese punto con sus contactos, los avisos (espacio natural, vuelo fotográfico, aeromodelismo, zonas urbanas), las zonas a menos de 1 km y lo que cambia en los 5 km siguientes de la ruta.
-3. **La fecha del vuelo** se cambia arriba, sin conexión: las zonas temporales se recalculan.
-4. **↻ Zonas** vuelve a descargarlas (con cobertura). Conviene hacerlo la víspera.
+3. **Sin ruta: 📍 Volar aquí** (arriba en la pantalla de inicio). Con cobertura, busca tu posición y descarga lo de unos 5 km a tu alrededor: zonas de ENAIRE, altitud del terreno (MDT05 del IGN) y un mapa básico del IGN Base. En unos segundos dice si puedes volar allí. El mapa se mueve y amplía con los dedos; toca otro sitio para consultarlo (si queda fuera del círculo descargado, descarga su zona). **⌖** vuelve a tu posición. Se guardan las 6 últimas zonas, que sirven sin cobertura («Abrir sin moverme»); las más antiguas se borran solas, nunca la que rodea tu última posición. Sin cobertura, la altitud del terreno es aproximada (una rejilla de unos 125 m).
+4. **La fecha del vuelo** se cambia arriba, sin conexión: las zonas temporales se recalculan.
+5. **↻ Zonas** (en las rutas) vuelve a descargarlas con cobertura. Conviene hacerlo la víspera.
 
 Cómo calcula: las mismas reglas que DragonFly de escritorio (apartado 4), sin las zonas urbanas, que no comprueba (solo avisa). La altitud del terreno es la del track: la del MDT05 en los archivos de VenB, la del GPX en otro caso; fuera del track, la del punto más cercano. Por eso los km de cada situación pueden diferir un poco de los del informe, que usa el MDT05 en todos los casos.
 
-El mapa de fondo es el que **VenB móvil** guardó con esa ruta: DragonFly móvil no descarga mapas. Si una zona no está guardada en VenB móvil (o no la tienes en VenB móvil), se ve el track sin fondo y el aviso «Esa zona no se ha descargado en local en la aplicación de navegación de rutas». Tu posición no sale del móvil.
+En las rutas, el mapa de fondo es el que **VenB móvil** guardó con esa ruta: para las rutas, DragonFly móvil no descarga mapas (solo lo hace en «Volar aquí», y solo de esa zona pequeña). Si una zona no está guardada en VenB móvil (o no la tienes en VenB móvil), se ve el track sin fondo y el aviso «Esa zona no se ha descargado en local en la aplicación de navegación de rutas». Tu posición no sale del móvil.
 
 ## 8. Licencia
 

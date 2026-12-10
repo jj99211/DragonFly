@@ -23,6 +23,10 @@ const COL = ["#c62828", "#ef6c00", "#f9a825", "#2e7d32"];
 // imágenes del mapa que guarda VenB móvil (las mismas direcciones que su app.js: CAPAS)
 const TESELAS = [{ url: "https://tms-mapa-raster.ign.es/1.0.0/mapa-raster/{z}/{x}/{y}.jpeg", tms: true },
                  { url: "https://a.tile.opentopomap.org/{z}/{x}/{y}.png", tms: false }];
+// «Volar aquí» (sin ruta): mapa básico IGN Base que DragonFly descarga y guarda en su propia caché
+const IGN_BASE = { url: "https://tms-ign-base.idee.es/1.0.0/IGNBaseTodo/{z}/{x}/{y}.jpeg", tms: true };
+TESELAS.push(IGN_BASE);
+const urlTesela = (t, z, x, y) => t.url.replace("{z}", z).replace("{x}", x).replace("{y}", t.tms ? (2 ** z - 1 - y) : y);
 const SEGURA = "caches" in window;
 // rutas guardadas en VenB móvil (mismo dominio, /uploads/rutas/app/): solo se leen. Mismos nombres que su app.js:
 // META «venb-en-ruta» (localStorage) y caché «venb-rutas-datos», con la clave r.datos o …/uploads/rutas/<id>/ruta.json
@@ -129,13 +133,13 @@ function trozos(pts) {       // el track cada ~250 m, en trozos de unos 50 km (l
   const p = pts.filter((_, i) => i % 10 === 0).concat([pts[pts.length - 1]]).map(q => [q[1], q[0]]);
   const sal = [];
   for (let k = 0; k < p.length - 1; k += 199) sal.push(p.slice(k, k + 200));
-  return sal.filter(t => t.length > 1);
+  return sal.filter(t => t.length > 1).map(t => ({ tipo: "esriGeometryPolyline", g: { paths: [t], spatialReference: { wkid: 4326 } } }));
 }
-async function consultar(url, paths) {
+async function consultar(url, geoms, distancia = FRANJA) {
   const vistos = new Set(), sal = [];
-  for (const trozo of paths) {
-    const body = new URLSearchParams({ geometry: JSON.stringify({ paths: [trozo], spatialReference: { wkid: 4326 } }),
-      geometryType: "esriGeometryPolyline", inSR: "4326", spatialRel: "esriSpatialRelIntersects", distance: String(FRANJA),
+  for (const x of geoms) {
+    const body = new URLSearchParams({ geometry: JSON.stringify(x.g),
+      geometryType: x.tipo, inSR: "4326", spatialRel: "esriSpatialRelIntersects", distance: String(distancia),
       units: "esriSRUnit_Meter", outFields: "*", returnGeometry: "true", outSR: "4326", geometryPrecision: "6", f: "geojson" });
     const r = await conTiempo(fetch(url + "/query", { method: "POST", body }), 120000);
     if (!r.ok) throw new Error(`ENAIRE ha respondido con un error (${r.status})`);
@@ -145,7 +149,7 @@ async function consultar(url, paths) {
       if (!f.geometry) continue;
       const k = JSON.stringify(f.properties || {}).slice(0, 2000) + f.id;
       if (vistos.has(k)) continue;
-      vistos.add(k); sal.push({ props: f.properties || {}, geom: f.geometry });
+      vistos.add(k); sal.push({ props: f.properties || {}, geom: f.geometry, k });
     }
   }
   return sal;
@@ -159,12 +163,13 @@ function natural(z, capa) {     // como zonas.espacios_naturales
   return { nombre, tipo: t.includes("ZEPA") || /aves/i.test(capa) ? "ZEPA" : "Espacio natural", texto: t,
            contacto: DFMotor.texto(p.CONTACT || "") || null, enlace: enlace ? enlace[1] : null, geom: z.geom };
 }
-async function descargarZonas(pts, progreso) {
-  const paths = trozos(pts), uas = [], nat = [], fallos = [];
+async function descargarZonas(pts, progreso, alrededor) {     // alrededor: {lat, lon, r} en vez de una ruta
+  const paths = alrededor ? [{ tipo: "esriGeometryPoint", g: { x: alrededor.lon, y: alrededor.lat, spatialReference: { wkid: 4326 } } }] : trozos(pts);
+  const d = alrededor ? alrededor.r : FRANJA, uas = [], nat = [], fallos = [];
   let n = 0;
   for (const [capa, nombre] of CAPAS_UAS) {
     progreso(`ENAIRE: zonas de dron (${nombre})`, n++ / 6);
-    (await consultar(`${UAS}/${capa}`, paths)).forEach(z => uas.push({ props: z.props, geom: z.geom, capa: nombre }));
+    (await consultar(`${UAS}/${capa}`, paths, d)).forEach(z => uas.push({ props: z.props, geom: z.geom, capa: nombre, k: z.k }));
   }
   for (const s of SERV_ENP) {
     let capas = [];
@@ -172,7 +177,7 @@ async function descargarZonas(pts, progreso) {
     catch (e) { fallos.push(s); continue; }
     for (const c of capas) {
       progreso(`ENAIRE: ${c.name}`, Math.min(0.95, n++ / 6));
-      try { (await consultar(`${ENP}/${s}/MapServer/${c.id}`, paths)).forEach(z => nat.push(natural(z, c.name))); }
+      try { (await consultar(`${ENP}/${s}/MapServer/${c.id}`, paths, d)).forEach(z => nat.push(Object.assign(natural(z, c.name), { k: z.k }))); }
       catch (e) { fallos.push(c.name); }
     }
   }
@@ -188,6 +193,7 @@ async function pintarLista() {
     $("aviso-lista").textContent = "Este navegador no deja guardar datos aquí: abre la aplicación desde https://www.vivirenbici.es/uploads/dragonfly/";
   }
   pintarVenB(m);
+  pintarLugarGuardado(m);
   if (!ids.length) { el.innerHTML = '<p class="vacio">Todavía no hay rutas guardadas.</p>'; return; }
   el.innerHTML = ids.map(id => {
     const r = m.rutas[id], viejas = r.consultado && (Date.now() - new Date(r.consultado)) > 7 * 864e5;
@@ -296,7 +302,7 @@ async function buscarTesela(z, x, y) {
   for (let d = 0; d <= 4 && z - d >= 0; d++) {
     const zz = z - d, xx = x >> d, yy = y >> d;
     for (const t of TESELAS) {
-      const u = t.url.replace("{z}", zz).replace("{x}", xx).replace("{y}", t.tms ? (2 ** zz - 1 - yy) : yy);
+      const u = urlTesela(t, zz, xx, yy);
       try {
         const r = await caches.match(u);
         if (r) return { url: URL.createObjectURL(await r.blob()), d, ox: x - (xx << d), oy: y - (yy << d) };
@@ -329,28 +335,38 @@ function revisarFondo() {
 
 // ---------- una ruta
 let mapa = null, fondo = null, capaZonas = null, capaTrack = null, marca = null, Rt = null, Z = null, RES = null, rutaId = null, paso = null;
+let MODO = "ruta", UASZ = [], ultimaPos = null;           // MODO: «ruta» o «lugar» (Volar aquí); UASZ: las zonas de Z
+const AVISO_VENB = "Esa zona no se ha descargado en local en la aplicación de navegación de rutas";
+function prepararMapa() {
+  if (mapa) return;
+  mapa = L.map("mapa", { zoomSnap: 0.25, maxZoom: 18 });
+  fondo = new Fondo({ maxZoom: 18, attribution: "Mapa © IGN / OpenTopoMap, guardado en el móvil" }).addTo(mapa);
+  fondo.on("load", revisarFondo);
+  fondo.on("tileunload", e => { const i = e.tile.querySelector("img"); if (i) URL.revokeObjectURL(i.src); });
+  capaZonas = L.layerGroup().addTo(mapa); capaTrack = L.layerGroup().addTo(mapa);
+  mapa.on("click", e => MODO === "lugar" ? puntoLugar(e.latlng.lat, e.latlng.lng, "mapa") : seleccionar(e.latlng.lat, e.latlng.lng, "mapa"));
+}
+function mostrarPantalla(titulo) {
+  $("pantalla-lista").hidden = true; $("pantalla-ruta").hidden = false; document.body.classList.add("en-ruta");
+  $("ruta-nombre").textContent = titulo; $("resultado").hidden = true;
+  $("actualizar").hidden = MODO === "lugar";
+  $("aviso-mapa").textContent = MODO === "lugar" ? "Fuera de lo descargado: toca un punto para descargar su zona (hace falta cobertura)" : AVISO_VENB;
+  $("pista").textContent = MODO === "lugar" ? "Pulsa «Estoy aquí» o toca un sitio del mapa: fuera del círculo se descarga su zona." : "Pulsa «Estoy aquí» o toca un sitio del mapa.";
+  $("centrar").hidden = !ultimaPos;
+}
 async function abrirRuta(id, apilar = true) {
   let r = null;
   try { r = await (await caches.open(CACHE_RUTAS)).match(claveDatos(id)); } catch (e) {}
   if (!r) { alert("Los datos de esta ruta ya no están en el móvil (el navegador los ha borrado). Vuelve a añadirla."); const m = meta(); delete m.rutas[id]; guardarMeta(m); pintarLista(); return; }
-  Rt = await r.json(); rutaId = id;
+  Rt = await r.json(); rutaId = id; MODO = "ruta"; LG = null;
   const rm = meta().rutas[id] || {};
   Rt.fecha = rm.fecha || null;
-  Z = DFMotor.preparar_zonas(Rt.uas, Rt.nat);
+  UASZ = Rt.uas; Z = DFMotor.preparar_zonas(Rt.uas, Rt.nat);
   paso = horasDePaso(Rt);
-  $("pantalla-lista").hidden = true; $("pantalla-ruta").hidden = false; document.body.classList.add("en-ruta");
   if (apilar) history.pushState({ ruta: id }, "", "#" + encodeURIComponent(id));
-  $("ruta-nombre").textContent = Rt.nombre;
+  mostrarPantalla(Rt.nombre);
   $("ruta-fecha").value = Rt.fecha || "";
-  $("resultado").hidden = true;
-  if (!mapa) {
-    mapa = L.map("mapa", { zoomSnap: 0.25, maxZoom: 18 });
-    fondo = new Fondo({ maxZoom: 18, attribution: "Mapa: el guardado por VenB móvil (© IGN, OpenTopoMap)" }).addTo(mapa);
-    fondo.on("load", revisarFondo);
-    fondo.on("tileunload", e => { const i = e.tile.querySelector("img"); if (i) URL.revokeObjectURL(i.src); });
-    capaZonas = L.layerGroup().addTo(mapa); capaTrack = L.layerGroup().addTo(mapa);
-    mapa.on("click", e => seleccionar(e.latlng.lat, e.latlng.lng, "mapa"));
-  }
+  prepararMapa();
   const caja = L.latLngBounds(Rt.pts.map(p => [p[0], p[1]]));
   mapa.fitBounds(caja, { padding: [20, 20] });           // vista ya, antes de dibujar o de un «Estoy aquí» inmediato
   dibujar();
@@ -368,16 +384,7 @@ function dibujar() {
   RES = DFMotor.ruta(Z, Rt.pts, Rt.fecha);
   datosRuta();
   capaZonas.clearLayers(); capaTrack.clearLayers();
-  for (const n of Z.naturales)
-    L.geoJSON(n.geom, { interactive: false, style: { color: "#2e7d32", weight: 1, dashArray: "5 4", fillColor: "#2e7d32", fillOpacity: .06 } }).addTo(capaZonas);
-  for (const z of Z.zonas) {
-    if (!DFMotor.vigente(z.props, Rt.fecha)) continue;
-    const c = z.regla.clase;
-    if (c === "coordinar") L.geoJSON({ type: "Feature", geometry: geomDe(z), properties: {} },
-      { interactive: false, style: { color: "#c62828", weight: 1, fillColor: "#c62828", fillOpacity: .12 } }).addTo(capaZonas);
-    else if (c === "amsl") L.geoJSON({ type: "Feature", geometry: geomDe(z), properties: {} },
-      { interactive: false, style: { color: "#ef6c00", weight: 1.5, dashArray: "6 4", fill: false } }).addTo(capaZonas);
-  }
+  pintarZonas(Rt.fecha);
   // track: borde blanco y color según el techo, por tramos del mismo color
   const P = Rt.pts;
   L.polyline(P.map(p => [p[0], p[1]]), { color: "#fff", weight: 8, opacity: .9, interactive: false }).addTo(capaTrack);
@@ -392,7 +399,19 @@ function dibujar() {
     .bindTooltip("Salida", { permanent: true, direction: "right", offset: [8, 0] }).addTo(capaTrack);
   if (marca && marca.sel) seleccionar(marca.sel.lat, marca.sel.lon, marca.sel.origen, marca.sel.prec, true);
 }
-const geomDe = z => Rt.uas[z.i].geom;
+function pintarZonas(fechaV) {
+  for (const n of Z.naturales)
+    L.geoJSON(n.geom, { interactive: false, style: { color: "#2e7d32", weight: 1, dashArray: "5 4", fillColor: "#2e7d32", fillOpacity: .06 } }).addTo(capaZonas);
+  for (const z of Z.zonas) {
+    if (!DFMotor.vigente(z.props, fechaV)) continue;
+    const c = z.regla.clase;
+    if (c === "coordinar") L.geoJSON({ type: "Feature", geometry: geomDe(z), properties: {} },
+      { interactive: false, style: { color: "#c62828", weight: 1, fillColor: "#c62828", fillOpacity: .12 } }).addTo(capaZonas);
+    else if (c === "amsl") L.geoJSON({ type: "Feature", geometry: geomDe(z), properties: {} },
+      { interactive: false, style: { color: "#ef6c00", weight: 1.5, dashArray: "6 4", fill: false } }).addTo(capaZonas);
+  }
+}
+const geomDe = z => UASZ[z.i].geom;
 
 // punto del track más cercano: índice y distancia (m)
 function masCercano(lat, lon) {
@@ -480,6 +499,15 @@ function pintarResultado(res, cerca, c, p, origen, prec) {
     + (ter != null ? ` · terreno ~${coma(ter)} m` : "") + (paso ? ` · paso previsto ${hhmm(paso(p[2]))} h` : "") + "</p>";
   if (lejos) s += `<p class="aviso">Lejos del track: la altitud del terreno es la del punto más cercano de la ruta${c.d > FRANJA ? ", y las zonas solo se descargaron hasta 2 km del track: puede haber otras que no aparecen" : ""}.</p>`;
   if (res.sinTerreno) s += `<p class="aviso">La ruta no tiene altitudes: las zonas con techo sobre el nivel del mar no se han podido calcular.</p>`;
+  s += bloquesComunes(res, cerca, ter, Rt.fecha);
+  s += `<h4>Por delante en la ruta</h4>${porDelante(c.i)}`;
+  const cons = (Rt.consultado || "").slice(0, 10);
+  s += `<p class="legal">Zonas de ENAIRE descargadas el ${fecha(cons)}${Rt.fallos && Rt.fallos.length ? ` (faltan: ${esc(Rt.fallos.join(", "))})` : ""}; vuelo el ${fecha(Rt.fecha)}. Información orientativa: la víspera, consulta <a href="https://drones.enaire.es/" target="_blank" rel="noopener">ENAIRE Drones</a> (NOTAM y zonas temporales).</p>`;
+  $("resultado-cuerpo").innerHTML = s;
+  $("resultado").hidden = false; $("resultado").scrollTop = 0;
+}
+function bloquesComunes(res, cerca, ter, fechaV) {
+  let s = "";
   // una zona puede venir en varios polígonos (ADIF): una línea por nombre y regla
   const unica = (xs, k) => xs.filter((x, i) => xs.findIndex(y => k(y) === k(x)) === i);
   const lim = unica(res.aqui.filter(a => ["coordinar", "agl", "amsl"].includes(a.z.regla.clase)), a => a.z.nombre + "|" + a.z.regla.desc);
@@ -490,15 +518,11 @@ function pintarResultado(res, cerca, c, p, origen, prec) {
   res.avisos.naturales.forEach(n => av.push(`<li><b>${esc(n.tipo)} «${esc(n.nombre)}»</b>: no prohíbe el vuelo según la normativa aeronáutica, pero puede haber normativa medioambiental (época de cría, plan de gestión).${n.contacto ? `<div class="contacto">Gestor: ${n.enlace ? `<a href="${esc(n.enlace)}" target="_blank" rel="noopener">${esc(n.contacto)}</a>` : esc(n.contacto)}</div>` : ""}</li>`));
   res.avisos.foto.forEach(z => av.push(`<li><b>${esc(z.nombre)}</b>: ${esc(z.regla.desc)} <span class="contacto">cecaf@ea.mde.es</span></li>`));
   res.avisos.aeromodelismo.forEach(z => av.push(`<li><b>${esc(z.nombre)}</b>: ${esc(z.regla.desc)}${contacto(z)}</li>`));
-  const lim5 = Rt.fecha ? masDias(Rt.fecha, -5) : null, vencido = lim5 && hoyISO() > lim5;
+  const lim5 = fechaV ? masDias(fechaV, -5) : null, vencido = lim5 && hoyISO() > lim5;
   av.push(`<li><b>Zonas urbanas: no se comprueban.</b> Si vuelas sobre o junto a un núcleo urbano, un parque o una zona industrial, comunícalo al <a href="${URL_INTERIOR}" target="_blank" rel="noopener">Ministerio del Interior</a> con 5 días naturales de antelación${lim5 ? ` (último día: ${fecha(lim5)}${vencido ? ", <b>plazo vencido: no vueles sobre zona urbana</b>" : ""})` : ""}.</li>`);
   s += `<h4>Avisos</h4><ul>${av.join("")}</ul>`;
   if (cerca.length) s += `<h4>A menos de ${coma(CERCA_M / 1000)} km</h4><ul>${cerca.slice(0, 8).map(x => `<li>${x.natural ? `${esc(x.z.tipo)} «${esc(x.z.nombre)}»` : `<b>${esc(x.z.nombre)}</b>`} a ${coma(x.d)} m${x.natural ? "" : `: ${esc(x.z.regla.desc)}`}</li>`).join("")}</ul>`;
-  s += `<h4>Por delante en la ruta</h4>${porDelante(c.i)}`;
-  const cons = (Rt.consultado || "").slice(0, 10);
-  s += `<p class="legal">Zonas de ENAIRE descargadas el ${fecha(cons)}${Rt.fallos && Rt.fallos.length ? ` (faltan: ${esc(Rt.fallos.join(", "))})` : ""}; vuelo el ${fecha(Rt.fecha)}. Información orientativa: la víspera, consulta <a href="https://drones.enaire.es/" target="_blank" rel="noopener">ENAIRE Drones</a> (NOTAM y zonas temporales).</p>`;
-  $("resultado-cuerpo").innerHTML = s;
-  $("resultado").hidden = false; $("resultado").scrollTop = 0;
+  return s;
 }
 
 $("cerrar-resultado").onclick = () => { $("resultado").hidden = true; };
@@ -507,14 +531,27 @@ $("estoy-aqui").onclick = () => {
   const b = $("estoy-aqui"); b.disabled = true; b.lastChild.textContent = " Buscando…";
   navigator.geolocation.getCurrentPosition(pos => {
     b.disabled = false; b.lastChild.textContent = " Estoy aquí";
-    seleccionar(pos.coords.latitude, pos.coords.longitude, "gps", pos.coords.accuracy);
+    const la = pos.coords.latitude, lo = pos.coords.longitude, acc = pos.coords.accuracy;
+    ultimaPos = { lat: la, lon: lo }; $("centrar").hidden = false;
+    if (MODO === "lugar") {
+      LG.gps = { lat: la, lon: lo, prec: acc, t: Date.now() };
+      mapa.setView([la, lo], Math.max(mapa.getZoom() || 0, 14));
+      puntoLugar(la, lo, "gps", acc);
+    } else seleccionar(la, lo, "gps", acc);
   }, err => {
     b.disabled = false; b.lastChild.textContent = " Estoy aquí";
     alert(err.code === 1 ? "Sin permiso para la ubicación: actívalo en los ajustes del navegador para esta web (o toca un sitio del mapa)."
       : "No se ha podido saber dónde estás. Prueba al aire libre o toca un sitio del mapa.");
   }, { enableHighAccuracy: true, timeout: 30000, maximumAge: 30000 });
 };
+$("centrar").onclick = () => { if (ultimaPos) mapa.setView([ultimaPos.lat, ultimaPos.lon], Math.max(mapa.getZoom() || 0, 14)); };
 $("ruta-fecha").onchange = e => {
+  if (MODO === "lugar") {
+    LG.fecha = e.target.value || hoyISO(); guardarLugar();
+    dibujarLugar();
+    if (marca && marca.sel) puntoLugar(marca.sel.lat, marca.sel.lon, marca.sel.origen, marca.sel.prec);
+    return;
+  }
   Rt.fecha = e.target.value || null;
   const m = meta(); if (m.rutas[rutaId]) { m.rutas[rutaId].fecha = Rt.fecha; guardarMeta(m); }
   dibujar();
@@ -529,13 +566,218 @@ $("actualizar").onclick = async () => {
 };
 function cerrarRuta() {
   $("pantalla-ruta").hidden = true; $("pantalla-lista").hidden = false; document.body.classList.remove("en-ruta");
-  Rt = null; if (marca) { mapa.removeLayer(marca); marca = null; }
+  Rt = null; LG = null; MODO = "ruta"; if (marca) { mapa.removeLayer(marca); marca = null; }
   pintarLista();
 }
-$("volver").onclick = () => { if (history.state && history.state.ruta) history.back(); else cerrarRuta(); };
+$("volver").onclick = () => { if (history.state && (history.state.ruta || history.state.lugar)) history.back(); else cerrarRuta(); };
 window.addEventListener("popstate", e => {
-  if (e.state && e.state.ruta) abrirRuta(e.state.ruta, false); else if (Rt) cerrarRuta();
+  if (e.state && e.state.lugar) abrirLugar(false);
+  else if (e.state && e.state.ruta) abrirRuta(e.state.ruta, false);
+  else if (Rt || LG) cerrarRuta();
 });
+
+// ---------- «Volar aquí»: sin ruta, alrededor de un punto. Zonas de ENAIRE en RADIO_LUGAR m, altitud del MDT05 del IGN
+// (rejilla de toda la zona para usarla sin cobertura y, con cobertura, la del punto exacto) y un mapa básico IGN Base.
+// Se guardan como «áreas»; pasadas MAX_AREAS se borran las más antiguas, nunca la que rodea tu última posición real.
+const RADIO_LUGAR = 5000, MAX_AREAS = 6, R_DETALLE = 2500, Z_TESELAS = [11, 12, 13, 14, 15];
+const CACHE_TESELAS = "dragonfly-teselas", CLAVE_LUGAR = new URL("lugar.json", location.href).href;
+const WCS_MDT = "https://servicios.idee.es/wcs-inspire/mdt?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=Elevacion4258_5&FORMAT=image/tiff";
+let LG = null, ocupado = false;
+
+// TIFF sin comprimir del WCS (enteros de 16 bits o reales de 32): {w, h, x0, y0, dx, dy, v}
+function leerTiff(buf) {
+  const v = new DataView(buf), le = v.getUint16(0) === 0x4949, u16 = o => v.getUint16(o, le), u32 = o => v.getUint32(o, le);
+  const TAM = { 1: 1, 2: 1, 3: 2, 4: 4, 11: 4, 12: 8, 16: 8 }, T = {}, ifd = u32(4);
+  for (let i = 0, n = u16(ifd); i < n; i++) {
+    const e = ifd + 2 + i * 12, tag = u16(e), tipo = u16(e + 2), cnt = u32(e + 4), t = TAM[tipo] || 1;
+    const o = t * cnt <= 4 ? e + 8 : u32(e + 8), vals = [];
+    for (let k = 0; k < Math.min(cnt, 4096); k++) {
+      const q = o + k * t;
+      vals.push(tipo === 3 ? u16(q) : tipo === 4 ? u32(q) : tipo === 12 ? v.getFloat64(q, le) : tipo === 11 ? v.getFloat32(q, le) : v.getUint8(q));
+    }
+    T[tag] = vals;
+  }
+  if ((T[259] || [1])[0] !== 1) throw new Error("TIFF comprimido");
+  const w = T[256][0], h = T[257][0], bits = (T[258] || [16])[0], fmt = (T[339] || [1])[0], paso = bits / 8;
+  const lee = bits === 32 ? (fmt === 3 ? q => v.getFloat32(q, le) : q => v.getInt32(q, le)) : (fmt === 2 ? q => v.getInt16(q, le) : q => v.getUint16(q, le));
+  const datos = [];
+  T[273].forEach((off, k) => { for (let q = off; q < off + T[279][k] && datos.length < w * h; q += paso) datos.push(lee(q)); });
+  return { w, h, x0: T[33922][3], y0: T[33922][4], dx: T[33550][0], dy: T[33550][1], v: datos.map(x => x > -500 && x < 9000 ? x : null) };
+}
+const cajaGrados = (lat, r) => [r / 110540, r / (111320 * Math.cos(lat * Math.PI / 180))];
+async function mdtCaja(lat, lon, r, n) {
+  const [a, b] = cajaGrados(lat, r);
+  const u = `${WCS_MDT}&SUBSET=Lat(${(lat - a).toFixed(5)},${(lat + a).toFixed(5)})&SUBSET=Long(${(lon - b).toFixed(5)},${(lon + b).toFixed(5)})` + (n ? `&SCALESIZE=Long(${n}),Lat(${n})` : "");
+  const resp = await conTiempo(fetch(u), 20000);
+  if (!resp.ok) throw new Error("IGN " + resp.status);
+  return leerTiff(await resp.arrayBuffer());
+}
+function alturaEn(m, lat, lon) {
+  if (!m) return null;
+  const c = Math.floor((lon - m.x0) / m.dx), f = Math.floor((m.y0 - lat) / m.dy);
+  return c < 0 || f < 0 || c >= m.w || f >= m.h ? null : m.v[f * m.w + c];
+}
+async function terrenoExacto(lat, lon) {         // MDT05 en ~10 m alrededor del punto
+  try { const m = await mdtCaja(lat, lon, 10); const v = m.v.filter(x => x != null); return v.length ? v.reduce((a, b) => a + b) / v.length : null; }
+  catch (e) { return null; }
+}
+const aTesela = (lat, lon, z) => { const n = 2 ** z, la = lat * Math.PI / 180;
+  return [Math.floor((lon + 180) / 360 * n), Math.floor((1 - Math.log(Math.tan(la) + 1 / Math.cos(la)) / Math.PI) / 2 * n)]; };
+function teselasDe(lat, lon) {
+  const sal = [];
+  for (const z of Z_TESELAS) {
+    const [a, b] = cajaGrados(lat, z >= 15 ? R_DETALLE : RADIO_LUGAR);
+    const [x0, y0] = aTesela(lat + a, lon - b, z), [x1, y1] = aTesela(lat - a, lon + b, z);
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) sal.push(urlTesela(IGN_BASE, z, x, y));
+  }
+  return sal;
+}
+async function bajarTeselas(urls, progreso) {
+  const c = await caches.open(CACHE_TESELAS);
+  let i = 0, hechas = 0;
+  const una = async () => {
+    while (i < urls.length) {
+      const u = urls[i++];
+      try { if (!(await c.match(u))) { const r = await conTiempo(fetch(u), 20000); if (r.ok) await c.put(u, r); } } catch (e) {}
+      progreso(++hechas / urls.length);
+    }
+  };
+  await Promise.all([una(), una(), una(), una(), una(), una()]);
+}
+async function leerLugar() {
+  try { const r = await (await caches.open(CACHE_RUTAS)).match(CLAVE_LUGAR); return r ? await r.json() : null; } catch (e) { return null; }
+}
+async function guardarLugar() {
+  try {
+    await (await caches.open(CACHE_RUTAS)).put(CLAVE_LUGAR, new Response(JSON.stringify(LG), { headers: { "Content-Type": "application/json" } }));
+    const m = meta();
+    m.lugar = LG.areas.length ? { n: LG.areas.length, consultado: LG.areas.map(a => a.consultado).sort().pop() } : null;
+    guardarMeta(m);
+  } catch (e) {}
+}
+function zonasLugar() {
+  const vistos = new Set(), uas = [], nat = [];
+  const k = (x, l) => l + (x.k || JSON.stringify(x.props || x.nombre).slice(0, 2000));
+  for (const a of LG.areas) {
+    for (const z of a.uas) if (!vistos.has(k(z, "u"))) { vistos.add(k(z, "u")); uas.push(z); }
+    for (const n of a.nat) if (!vistos.has(k(n, "n"))) { vistos.add(k(n, "n")); nat.push(n); }
+  }
+  UASZ = uas; Z = DFMotor.preparar_zonas(uas, nat);
+}
+// área que cubre el punto con margen para las zonas cercanas
+const areaDe = (lat, lon) => LG.areas.find(a => dist(lat, lon, a.lat, a.lon) <= a.r - CERCA_M) || null;
+function progresoLugar(t, f) {
+  $("resultado-cuerpo").innerHTML = `<p class="dato">${esc(t)}</p><progress max="1" value="${f}" style="width:100%"></progress>`;
+  $("resultado").hidden = false;
+}
+async function nuevaArea(lat, lon) {
+  progresoLugar("ENAIRE: zonas de dron…", 0);
+  const z = await descargarZonas(null, (t, f) => progresoLugar(t + "…", f * 0.55), { lat, lon, r: RADIO_LUGAR });
+  progresoLugar("Altitud del terreno (IGN)…", 0.6);
+  let mdt = null;
+  try { mdt = await mdtCaja(lat, lon, RADIO_LUGAR, 80); } catch (e) {}
+  const teselas = teselasDe(lat, lon);
+  await bajarTeselas(teselas, f => progresoLugar(`Mapa básico (IGN): ${teselas.length} imágenes…`, 0.65 + f * 0.35));
+  const a = { id: Date.now().toString(36), lat, lon, r: RADIO_LUGAR, t: Date.now(), consultado: z.consultado, fallos: z.fallos,
+              uas: z.uas, nat: z.nat, mdt, teselas };
+  LG.areas.push(a);
+  await podar();
+  await guardarLugar();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  return a;
+}
+async function podar() {
+  const g = LG.gps, fija = a => g && dist(g.lat, g.lon, a.lat, a.lon) <= a.r;
+  while (LG.areas.length > MAX_AREAS) {
+    const viejas = LG.areas.filter(a => !fija(a)).sort((a, b) => a.t - b.t);
+    if (!viejas.length) break;
+    LG.areas.splice(LG.areas.indexOf(viejas[0]), 1);
+  }
+  const usadas = new Set(LG.areas.flatMap(a => a.teselas || []));
+  try { const c = await caches.open(CACHE_TESELAS); for (const q of await c.keys()) if (!usadas.has(q.url)) await c.delete(q); } catch (e) {}
+}
+async function abrirLugar(apilar = true) {
+  if (!SEGURA) { alert("Este navegador no deja guardar datos aquí: abre la aplicación desde https://www.vivirenbici.es/uploads/dragonfly/"); return false; }
+  LG = (await leerLugar()) || { areas: [], gps: null, fecha: null };
+  if (!LG.fecha || LG.fecha < hoyISO()) LG.fecha = hoyISO();
+  MODO = "lugar"; Rt = null; rutaId = null; paso = null; RES = null;
+  if (LG.gps) ultimaPos = { lat: LG.gps.lat, lon: LG.gps.lon };
+  zonasLugar();
+  if (apilar) history.pushState({ lugar: 1 }, "", "#aqui");
+  mostrarPantalla("Volar aquí");
+  $("ruta-fecha").value = LG.fecha;
+  prepararMapa();
+  if (marca) { mapa.removeLayer(marca); marca = null; }
+  const c = LG.gps || LG.areas[LG.areas.length - 1];
+  mapa.setView(c ? [c.lat, c.lon] : [40.2, -3.7], c ? 14 : 6);
+  dibujarLugar();
+  setTimeout(() => mapa.invalidateSize(), 50);
+  return true;
+}
+function dibujarLugar() {
+  capaZonas.clearLayers(); capaTrack.clearLayers();
+  pintarZonas(LG.fecha);
+  for (const a of LG.areas)
+    L.circle([a.lat, a.lon], { radius: a.r, color: "#0d3d57", weight: 1.5, dashArray: "4 6", fill: false, interactive: false }).addTo(capaTrack);
+  const ult = LG.areas.map(a => a.consultado).sort().pop();
+  $("ruta-datos").textContent = LG.areas.length
+    ? `${LG.areas.length} zona${LG.areas.length > 1 ? "s" : ""} descargada${LG.areas.length > 1 ? "s" : ""} (${coma(RADIO_LUGAR / 1000)} km) · ${fecha((ult || "").slice(0, 10))}`
+    : "Nada descargado todavía";
+}
+async function puntoLugar(lat, lon, origen, prec) {
+  if (ocupado || !LG) return;
+  if (marca) mapa.removeLayer(marca);
+  marca = L.marker([lat, lon], { icon: L.divIcon({ className: origen === "gps" ? "yo" : "elegido", iconSize: [20, 20] }), interactive: false, zIndexOffset: 2000 }).addTo(mapa);
+  marca.sel = { lat, lon, origen, prec };
+  let a = areaDe(lat, lon);
+  if (!a) {
+    if (!navigator.onLine) {
+      $("resultado-cuerpo").innerHTML = `<p class="aviso">Este punto queda fuera de lo descargado y no hay cobertura: no se puede saber si se puede volar aquí. Con cobertura, toca otra vez el punto o pulsa «Estoy aquí».</p>`;
+      $("resultado").hidden = false; return;
+    }
+    ocupado = true;
+    try {
+      a = await nuevaArea(lat, lon); zonasLugar(); dibujarLugar();
+      if ((mapa.getZoom() || 0) < 11 || !mapa.getBounds().contains([lat, lon])) mapa.setView([lat, lon], 14);
+    }
+    catch (e) {
+      $("resultado-cuerpo").innerHTML = `<p class="aviso">No se han podido descargar las zonas (${esc(e.message)}). Comprueba la cobertura e inténtalo de nuevo.</p>`;
+      $("resultado").hidden = false; return;
+    } finally { ocupado = false; }
+  }
+  a.t = Date.now();
+  let ter = null, fuente = "";
+  if (navigator.onLine) { ter = await terrenoExacto(lat, lon); if (ter != null) fuente = "MDT05 del IGN"; }
+  if (ter == null) {
+    for (const b of [a, ...LG.areas]) { ter = alturaEn(b.mdt, lat, lon); if (ter != null) break; }
+    if (ter != null) fuente = "MDT del IGN, aproximada";
+  }
+  const res = DFMotor.enPunto(Z, lon, lat, ter, LG.fecha), cerca = DFMotor.cerca(Z, lon, lat, CERCA_M, LG.fecha);
+  let s = veredicto(res);
+  s += `<p class="dato">${origen === "gps" ? "📍 Tu posición" : "Punto elegido en el mapa"}${prec ? ` (±${coma(prec)} m)` : ""}`
+    + (ter != null ? ` · terreno ~${coma(ter)} m (${fuente})` : "") + "</p>";
+  if (res.sinTerreno) s += `<p class="aviso">No se ha podido saber la altitud del terreno: las zonas con techo sobre el nivel del mar no se han podido calcular.</p>`;
+  s += bloquesComunes(res, cerca, ter, LG.fecha);
+  s += `<p class="legal">Zonas de ENAIRE descargadas el ${fecha((a.consultado || "").slice(0, 10))} en ${coma(a.r / 1000)} km a la redonda${a.fallos && a.fallos.length ? ` (faltan: ${esc(a.fallos.join(", "))})` : ""}; vuelo el ${fecha(LG.fecha)}. Información orientativa: la víspera, consulta <a href="https://drones.enaire.es/" target="_blank" rel="noopener">ENAIRE Drones</a> (NOTAM y zonas temporales).</p>`;
+  $("resultado-cuerpo").innerHTML = s;
+  $("resultado").hidden = false; $("resultado").scrollTop = 0;
+}
+function pintarLugarGuardado(m) {
+  const lg = m.lugar;
+  $("lugar-guardado").innerHTML = lg && lg.n ? `<div class="ruta"><h3>Último «Volar aquí»</h3>
+    <div class="estado">${lg.n} zona${lg.n > 1 ? "s" : ""} de ${coma(RADIO_LUGAR / 1000)} km guardada${lg.n > 1 ? "s" : ""} · la última del ${fecha((lg.consultado || "").slice(0, 10))}</div>
+    <div class="botones"><button type="button" class="boton" id="lugar-abrir">Abrir sin moverme</button>
+      <button type="button" class="boton peligro" id="lugar-borrar">Borrar</button></div></div>` : "";
+  if (lg && lg.n) {
+    $("lugar-abrir").onclick = () => abrirLugar();
+    $("lugar-borrar").onclick = async () => {
+      if (!confirm("¿Borrar del móvil las zonas y el mapa de «Volar aquí»?")) return;
+      try { await (await caches.open(CACHE_RUTAS)).delete(CLAVE_LUGAR); await caches.delete(CACHE_TESELAS); } catch (e) {}
+      const mm = meta(); delete mm.lugar; guardarMeta(mm); pintarLista();
+    };
+  }
+}
+$("volar-aqui").onclick = async () => { if (await abrirLugar()) $("estoy-aqui").click(); };
 
 // ---------- arranque
 $("version").textContent = VERSION_APP.startsWith("__") ? "" : VERSION_APP;
@@ -543,4 +785,5 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 pintarLista().then(() => {
   const id = decodeURIComponent(location.hash.slice(1));
   if (id && meta().rutas[id]) { history.replaceState(null, "", location.pathname); abrirRuta(id); }
+  else if (id === "aqui" && meta().lugar) { history.replaceState(null, "", location.pathname); abrirLugar(); }
 });
