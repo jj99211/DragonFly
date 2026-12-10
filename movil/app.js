@@ -496,14 +496,29 @@ function porDelante(i0) {
   }
   return sal.length ? `<ul>${sal.join("")}</ul>` : `<p class="dato">Sin cambios en los próximos ${DELANTE_KM} km.</p>`;
 }
+// fuera del track (más de LEJOS_M): no se mezcla el punto con el track; se elige ir al track o «Volar aquí» en el punto
+function pintarFuera(c, p, origen, prec) {
+  const sel = marca.sel, d = c.d < 1000 ? coma(c.d) + " m" : kmTxt(c.d / 1000) + " km";
+  $("resultado-cuerpo").innerHTML = `<div class="veredicto fuera"><b>📍 Fuera del track</b><span>${origen === "gps" ? "Estás" : "Ese punto está"} a ${d} de la ruta. Esta pantalla calcula sobre el track: para saber si se puede volar justo ahí, usa «Volar aquí».</span></div>
+    <p class="botones-fuera"><button type="button" class="boton principal" id="fuera-aqui"><span aria-hidden="true">📍</span> Volar aquí en este punto</button>
+      <button type="button" class="boton" id="fuera-track">Ir al track (km ${kmTxt(p[2])}, el punto más cercano)</button></p>
+    <p class="suave">«Volar aquí» descarga las zonas, la altitud del terreno y un mapa básico de unos 5 km alrededor del punto (hace falta cobertura, salvo que ya estén guardados en el móvil).</p>`;
+  $("resultado").hidden = false; $("resultado").scrollTop = 0;
+  $("fuera-track").onclick = () => { mapa.setView([p[0], p[1]], Math.max(mapa.getZoom() || 0, 14)); seleccionar(p[0], p[1], "track", null, true); };
+  $("fuera-aqui").onclick = async () => {
+    if (!(await abrirLugar())) return;
+    if (origen === "gps") LG.gps = { lat: sel.lat, lon: sel.lon, prec, t: Date.now() };
+    mapa.setView([sel.lat, sel.lon], 14);
+    puntoLugar(sel.lat, sel.lon, origen === "gps" ? "gps" : "mapa", prec);
+  };
+}
 function pintarResultado(res, cerca, c, p, origen, prec) {
+  if (c.d > LEJOS_M) { pintarFuera(c, p, origen, prec); return; }
   const ter = p[3];
   let s = veredicto(res);
-  const lejos = c.d > LEJOS_M;
-  s += `<p class="dato">${origen === "gps" ? "📍 Tu posición" : "Punto elegido en el mapa"}${prec ? ` (±${coma(prec)} m)` : ""} · `
-    + (lejos ? `a <b>${c.d < 1000 ? coma(c.d) + " m" : kmTxt(c.d / 1000) + " km"}</b> del track (más cerca: km ${kmTxt(p[2])})` : `km <b>${kmTxt(p[2])}</b> de la ruta`)
+  s += `<p class="dato">${origen === "gps" ? "📍 Tu posición" : origen === "track" ? "Punto del track más cercano" : "Punto elegido en el mapa"}${prec ? ` (±${coma(prec)} m)` : ""} · `
+    + `km <b>${kmTxt(p[2])}</b> de la ruta${c.d > 30 ? ` (a ${coma(c.d)} m del track)` : ""}`
     + (ter != null ? ` · terreno ~${coma(ter)} m` : "") + (paso ? ` · paso previsto ${hhmm(paso(p[2]))} h` : "") + "</p>";
-  if (lejos) s += `<p class="aviso">Lejos del track: la altitud del terreno es la del punto más cercano de la ruta${c.d > FRANJA ? ", y las zonas solo se descargaron hasta 2 km del track: puede haber otras que no aparecen" : ""}.</p>`;
   if (res.sinTerreno) s += `<p class="aviso">La ruta no tiene altitudes: las zonas con techo sobre el nivel del mar no se han podido calcular.</p>`;
   s += bloquesComunes(res, cerca, ter, Rt.fecha);
   s += `<h4>Por delante en la ruta</h4>${porDelante(c.i)}`;

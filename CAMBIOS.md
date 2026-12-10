@@ -1,5 +1,10 @@
 # Cambios de DragonFly
 
+## 1.07 (10/12/2026)
+
+- **DragonFly móvil: fuera del track, sin confusiones.** En una ruta, si tu posición (o el punto que tocas) está a más de 300 m del track, ya no se da un resultado que mezcla ese punto con el track: sale «Fuera del track, a X m de la ruta» con dos opciones. **Volar aquí en este punto** pasa al modo sin track en ese punto, con sus zonas, su terreno y su mapa. **Ir al track** lleva al punto más cercano del track y da su información, indicando que es la del track. «←» vuelve a la ruta.
+- DragonFly de escritorio no cambia (solo el número de versión).
+
 ## 1.06 (10/12/2026)
 
 - **DragonFly móvil: mapa de fondo en las rutas que no están en VenB móvil.** Al añadir un GPX o un `.venb.json` que no está guardado en VenB móvil, descarga un mapa básico del IGN en una franja estrecha a lo largo del track (unos 2 MB cada 100 km). Se borra al borrar la ruta. Si la ruta está en VenB móvil, se sigue usando su mapa y no se descarga nada.

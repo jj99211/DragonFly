@@ -66,6 +66,9 @@ body.en-ruta #pie, body.en-ruta #cabecera { display: none; }
 .veredicto b { display: block; font-size: 20px; }
 .veredicto.c0 { background: #c62828; } .veredicto.c1 { background: #ef6c00; } .veredicto.c2 { background: #f9a825; color: #222; }
 .veredicto.c3 { background: #2e7d32; }
+.veredicto.fuera { background: #455a64; }
+.botones-fuera { display: flex; flex-direction: column; gap: 8px; }
+.botones-fuera .boton { justify-content: center; }
 #resultado h4 { margin: 12px 0 4px; font-size: 15px; }
 #resultado ul { margin: 0; padding-left: 20px; }
 #resultado li { margin: 4px 0; font-size: 14px; }
