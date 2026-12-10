@@ -1,5 +1,9 @@
 # Cambios de DragonFly
 
+## 1.02 (10/12/2026)
+
+- Notificación en el escritorio si otro programa ocupa el puerto 8868 (antes no arrancaba y solo quedaba en el registro).
+
 ## 1.01 (10/12/2026)
 
 - Licencia Creative Commons BY-NC-SA 4.0, la misma que VenB: `LICENSE.md` y texto legal, pie en todas las páginas, apartado en Manuales y en los manuales.

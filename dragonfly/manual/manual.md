@@ -88,6 +88,7 @@ DragonFly, sus manuales y su icono se distribuyen bajo la licencia **Creative Co
 
 ## 8. Problemas
 
+- **Aviso «DragonFly no puede arrancar»**: otro programa está usando el puerto 8868. Ciérralo y vuelve a abrir DragonFly.
 - **La página no se abre**: espera unos segundos y recarga. Mira `DragonFly-datos/dragonfly.log`.
 - **«No se han podido comprobar las zonas urbanas»**: los servidores de OpenStreetMap estaban saturados. Repite el análisis más tarde; lo ya descargado queda en la caché 30 días.
 - **No sale una ruta de VenB**: la ruta tiene que tener un GPX en su carpeta `entrada/` del planificador.

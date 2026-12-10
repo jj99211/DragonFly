@@ -45,17 +45,21 @@ La variable de entorno `DRAGONFLY_DATOS` cambia la carpeta de datos (útil para 
 /ARCHIVOS/14_APLICACIONES/DragonFly/DragonFly/dragonfly.sh
 ```
 
-## 5. Desinstalar
+## 5. Puerto
+
+DragonFly usa el puerto 8868, solo en `127.0.0.1` (no se ve desde la red). No coincide con VenB (8877), VenB Rutas (8878), EuroCHACEL (8791) ni WebPEC (8765). Si otro programa lo ocupa, DragonFly no arranca y lo avisa con una notificación en el escritorio; se puede cambiar en `PUERTO` de `config.py`.
+
+## 6. Desinstalar
 
 Borra `/ARCHIVOS/14_APLICACIONES/DragonFly/` (con los datos, si ya no los quieres) y los ficheros `DragonFly.desktop` del Escritorio y de `~/.local/share/applications`.
 
-## 6. Publicar una versión (desarrollo)
+## 7. Publicar una versión (desarrollo)
 
 1. Sube `VERSION` en `dragonfly/config.py` y anota los cambios en `CAMBIOS.md`.
 2. Haz commit.
 3. Ejecuta `scripts/publicar.sh`: genera los manuales en PDF, crea el ZIP `DragonFly-X.YZ.zip`, etiqueta `vX.YZ` y crea la Release en GitHub con el ZIP y los manuales. Las instalaciones la verán la próxima vez que arranquen.
 
-## 7. Manuales en PDF
+## 8. Manuales en PDF
 
 Los PDF de los manuales se generan desde estos mismos textos con Google Chrome sin ventana:
 
