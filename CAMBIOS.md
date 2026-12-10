@@ -1,5 +1,10 @@
 # Cambios de DragonFly
 
+## 1.06 (10/12/2026)
+
+- **DragonFly móvil: mapa de fondo en las rutas que no están en VenB móvil.** Al añadir un GPX o un `.venb.json` que no está guardado en VenB móvil, descarga un mapa básico del IGN en una franja estrecha a lo largo del track (unos 2 MB cada 100 km). Se borra al borrar la ruta. Si la ruta está en VenB móvil, se sigue usando su mapa y no se descarga nada.
+- DragonFly de escritorio no cambia (solo el número de versión).
+
 ## 1.05 (10/12/2026)
 
 - **DragonFly móvil: «📍 Volar aquí», sin ruta.** Con cobertura, busca tu posición y descarga lo de unos 5 km a tu alrededor: zonas de ENAIRE, altitud del terreno (MDT05 del IGN) y un mapa básico del IGN (unos 100 mapas pequeños, menos de 1 MB). En unos segundos dice si puedes volar allí y hasta qué altura.

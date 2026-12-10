@@ -208,7 +208,7 @@ async function pintarLista() {
 async function borrarRuta(id) {
   const m = meta();
   if (!confirm(`¿Borrar «${m.rutas[id] ? m.rutas[id].nombre : id}» del móvil?`)) return;
-  try { await (await caches.open(CACHE_RUTAS)).delete(claveDatos(id)); } catch (e) {}
+  try { await (await caches.open(CACHE_RUTAS)).delete(claveDatos(id)); await caches.delete(CACHE_MAPA_RUTA + id); } catch (e) {}
   delete m.rutas[id]; guardarMeta(m); pintarLista();
 }
 
@@ -278,7 +278,13 @@ $("nueva-guardar").onclick = async () => {
 async function guardarRuta(id, R, estado, barra, boton) {
   boton.disabled = true; barra.hidden = false; barra.value = 0;
   try {
-    const z = await descargarZonas(R.pts, (txt, f) => { estado.textContent = txt + "…"; barra.value = f * 100; });
+    const z = await descargarZonas(R.pts, (txt, f) => { estado.textContent = txt + "…"; barra.value = f * 90; });
+    let mapaTxt = "";
+    if (!(await tieneMapaVenB(R.pts))) {
+      const ts = teselasRuta(R.pts);
+      await bajarTeselas(ts, f => { estado.textContent = `Mapa básico del IGN (${ts.length} imágenes)…`; barra.value = 90 + f * 10; }, CACHE_MAPA_RUTA + id);
+      mapaTxt = " Mapa básico del IGN descargado (la ruta no está en VenB móvil).";
+    }
     const datos = { version: 1, nombre: R.nombre, pts: R.pts, venb: R.venb, salida: R.salida, uas: z.uas, nat: z.nat, consultado: z.consultado, fallos: z.fallos };
     await (await caches.open(CACHE_RUTAS)).put(claveDatos(id), new Response(JSON.stringify(datos), { headers: { "Content-Type": "application/json" } }));
     const m = meta();
@@ -287,7 +293,7 @@ async function guardarRuta(id, R, estado, barra, boton) {
                     venb: R.venb_id || (m.rutas[id] && m.rutas[id].venb) || null };
     guardarMeta(m);
     barra.value = 100;
-    estado.textContent = `Guardada: ${z.uas.length} zonas de dron y ${z.nat.length} espacios naturales.` + (z.fallos.length ? ` No se han podido descargar: ${z.fallos.join(", ")}.` : "");
+    estado.textContent = `Guardada: ${z.uas.length} zonas de dron y ${z.nat.length} espacios naturales.` + (z.fallos.length ? ` No se han podido descargar: ${z.fallos.join(", ")}.` : "") + mapaTxt;
     return true;
   } catch (e) {
     estado.textContent = `No se han podido descargar las zonas (${e.message}). Comprueba la cobertura e inténtalo de nuevo.`;
@@ -632,8 +638,8 @@ function teselasDe(lat, lon) {
   }
   return sal;
 }
-async function bajarTeselas(urls, progreso) {
-  const c = await caches.open(CACHE_TESELAS);
+async function bajarTeselas(urls, progreso, cache = CACHE_TESELAS) {
+  const c = await caches.open(cache);
   let i = 0, hechas = 0;
   const una = async () => {
     while (i < urls.length) {
@@ -643,6 +649,34 @@ async function bajarTeselas(urls, progreso) {
     }
   };
   await Promise.all([una(), una(), una(), una(), una(), una()]);
+}
+// ---------- mapa básico de una ruta que no está en VenB móvil: franja estrecha a lo largo del track, poco detalle
+// (z11–12 a 2 km, z13 a 1 km, z14 a 400 m). En su propia caché por ruta, que se borra con la ruta.
+const CACHE_MAPA_RUTA = "dragonfly-mapa-ruta-", FRANJA_MAPA = { 11: 2000, 12: 2000, 13: 1000, 14: 400 }, MAX_TESELAS_RUTA = 1500;
+async function tieneMapaVenB(pts) {          // ¿VenB móvil guardó el mapa de esta ruta? (5 puntos del track, z13)
+  if (!SEGURA) return true;
+  let si = 0;
+  for (let k = 0; k < 5; k++) {
+    const q = pts[Math.floor(k * (pts.length - 1) / 4)], [x, y] = aTesela(q[0], q[1], 13);
+    for (const t of TESELAS.slice(0, 2)) { try { if (await caches.match(urlTesela(t, 13, x, y))) { si++; break; } } catch (e) {} }
+  }
+  return si >= 3;
+}
+function teselasRuta(pts) {
+  const hacer = zs => {
+    const set = new Set();
+    for (const z of zs) {
+      const r = FRANJA_MAPA[z];
+      for (let i = 0; i < pts.length; i += 8) {      // cada 200 m
+        const q = pts[i], [a, b] = cajaGrados(q[0], r);
+        const [x0, y0] = aTesela(q[0] + a, q[1] - b, z), [x1, y1] = aTesela(q[0] - a, q[1] + b, z);
+        for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) set.add(urlTesela(IGN_BASE, z, x, y));
+      }
+    }
+    return [...set];
+  };
+  const todas = hacer([11, 12, 13, 14]);
+  return todas.length <= MAX_TESELAS_RUTA ? todas : hacer([11, 12, 13]);   // rutas muy largas: sin el nivel de más detalle
 }
 async function leerLugar() {
   try { const r = await (await caches.open(CACHE_RUTAS)).match(CLAVE_LUGAR); return r ? await r.json() : null; } catch (e) { return null; }

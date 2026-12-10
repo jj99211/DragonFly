@@ -94,7 +94,7 @@ Una aplicación para el móvil que dice, en plena ruta y sin cobertura, si puede
 
 Cómo calcula: las mismas reglas que DragonFly de escritorio (apartado 4), sin las zonas urbanas, que no comprueba (solo avisa). La altitud del terreno es la del track: la del MDT05 en los archivos de VenB, la del GPX en otro caso; fuera del track, la del punto más cercano. Por eso los km de cada situación pueden diferir un poco de los del informe, que usa el MDT05 en todos los casos.
 
-En las rutas, el mapa de fondo es el que **VenB móvil** guardó con esa ruta: para las rutas, DragonFly móvil no descarga mapas (solo lo hace en «Volar aquí», y solo de esa zona pequeña). Si una zona no está guardada en VenB móvil (o no la tienes en VenB móvil), se ve el track sin fondo y el aviso «Esa zona no se ha descargado en local en la aplicación de navegación de rutas». Tu posición no sale del móvil.
+En las rutas, el mapa de fondo es el que **VenB móvil** guardó con esa ruta. Si la ruta no está en VenB móvil, al añadirla DragonFly móvil descarga un mapa básico del IGN en una franja estrecha a lo largo del track (unos 2 MB cada 100 km), que se borra con la ruta. Las rutas añadidas antes de la 1.06 lo descargan al pulsar **↻ Zonas**. Si una zona no está guardada en VenB móvil (o no la tienes en VenB móvil), se ve el track sin fondo y el aviso «Esa zona no se ha descargado en local en la aplicación de navegación de rutas». Tu posición no sale del móvil.
 
 ## 8. Licencia
 
