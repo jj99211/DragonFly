@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% block cuerpo %}
+<h2>Actualizando a la versión {{ n.version }}…</h2>
+<p id="fase">Descargando…</p>
+<p class="pq">DragonFly se cerrará y volverá a abrirse sola. Esta página se recargará cuando esté lista.</p>
+<script>
+let instalando = false;
+async function mirar() {
+  try {
+    const r = await (await fetch("/actualizar/estado")).json();
+    const f = document.getElementById("fase");
+    if (r.fase == "error") { f.textContent = "Error: " + r.error; return; }
+    if (r.fase == "instalando") { instalando = true; f.textContent = "Instalando…"; }
+    else if (r.total) f.textContent = "Descargando… " + Math.round(100 * r.hecho / r.total) + " %";
+  } catch (e) {
+    if (instalando) {       // el servidor viejo ya no está: esperamos al nuevo
+      try { if ((await (await fetch("/ping")).text()) == "DragonFly") { location.href = "/manuales"; return; } } catch (e2) {}
+    }
+  }
+  setTimeout(mirar, 1000);
+}
+mirar();
+</script>{% endblock %}

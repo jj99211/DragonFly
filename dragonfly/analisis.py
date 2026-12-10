@@ -1,0 +1,189 @@
+"""Análisis de una ruta: techo de vuelo en cada punto y avisos (urbano, espacios naturales, foto, aeromodelismo)."""
+import json
+import re
+from datetime import date, datetime, timedelta
+
+import numpy as np
+import shapely
+from shapely import affinity
+from shapely.ops import unary_union
+
+import rutas
+import terreno
+import urbano
+import zonas
+from config import INFORMES, TECHO_ABIERTA, VERSION
+
+URL_INTERIOR = ("https://www.interior.gob.es/opencms/es/servicios-al-ciudadano/"
+                "comunicacion-operaciones-de-aeronaves-pilotadas-por-control-remoto-uas/")
+
+
+def runs(mask, km):
+    """[(km inicial, km final)] de los tramos donde mask es cierto."""
+    sal, ini = [], None
+    for i, v in enumerate(mask):
+        if v and ini is None:
+            ini = i
+        if ini is not None and (not v or i == len(mask) - 1):
+            fin = i if v else i - 1
+            sal.append((round(float(km[ini]), 1), round(float(km[fin]), 1)))
+            ini = None
+    return sal
+
+
+def _metros(lat0):
+    k = np.cos(np.radians(lat0)) * 111320.0
+    return lambda g: affinity.scale(g, xfact=k, yfact=110540.0, origin=(0, 0))
+
+
+def carpeta_para(nombre, fecha):
+    limpio = re.sub(r"[^\w-]+", "_", nombre, flags=re.UNICODE).strip("_")[:50] or "ruta"
+    return INFORMES / f"{(fecha or date.today()).strftime('%Y%m%d')}_{limpio}"
+
+
+def analizar(gpx, nombre, fecha=None, aviso=print):
+    """Analiza el GPX y escribe el informe. fecha: date del vuelo (o None). Devuelve la carpeta del informe."""
+    aviso(f"Ruta: {nombre}")
+    lat, lon, ele = rutas.leer_gpx(gpx)
+    lat, lon, km, ele = rutas.remuestrear(lat, lon, ele)
+    n = len(lat)
+    aviso(f"Track: {km[-1]:.1f} km, {n} puntos cada 25 m")
+    aviso("Altitud del terreno…")
+    ter, fuente_ter = terreno.altitudes(lat, lon, ele, aviso)
+    aviso("Zonas UAS de ENAIRE…")
+    uas, urbano_enaire = zonas.zonas_uas(lat, lon, aviso)
+    aviso("Espacios naturales (datos no AIP)…")
+    enp = zonas.espacios_naturales(lat, lon, aviso)
+    aviso("Zonas urbanas…")
+    try:
+        urb, err_urb = urbano.zonas(lat, lon, aviso), None
+    except Exception as ex:
+        urb, err_urb = [], str(ex)
+        aviso(f"  aviso: {ex}")
+
+    techo = np.full(n, TECHO_ABIERTA)
+    limita = np.full(n, -1)
+    lista = []
+    for g, p, capa in uas:
+        if not zonas.vigente(p, fecha):
+            continue
+        r = zonas.regla(p)
+        m = shapely.contains_xy(g, lon, lat)
+        if not m.any():
+            continue
+        if r["upper"] is not None and (r["upper_ref"] or "").upper() == "AMSL":
+            m &= ~(r["upper"] < ter)              # la zona queda por debajo del terreno: no aplica
+        if not m.any():
+            continue
+        z = {"n": len(lista) + 1, "nombre": (p.get("name") or "").strip() or p.get("identifier") or "Zona",
+             "ident": p.get("identifier"), "capa": capa, "motivo": p.get("reasons"), "regla": r,
+             "email": p.get("email"), "telefono": p.get("phone"), "web": p.get("siteURL"),
+             "tramos": runs(m, km), "ter_min": float(np.nanmin(ter[m])), "ter_max": float(np.nanmax(ter[m])),
+             "temporal": bool(p.get("startDateTime") or p.get("endDateTime"))}
+        if r["clase"] in ("coordinar", "agl", "amsl"):
+            if r["clase"] == "coordinar":
+                v = np.zeros(n)
+            elif r["clase"] == "agl":
+                v = np.full(n, r["techo"])
+            else:
+                v = r["techo"] - ter
+                z["margen_min"], z["margen_max"] = float(np.nanmin(v[m])), float(np.nanmax(v[m]))
+            upd = m & (v < techo)
+            techo[upd], limita[upd] = v[upd], len(lista)
+        z["_mask"], z["_geom"] = m, g
+        lista.append(z)
+    neg = techo < 0
+    techo = np.maximum(techo, 0)
+
+    # avisos
+    foto = np.zeros(n, bool)
+    aerom = np.zeros(n, bool)
+    for z in lista:
+        if z["regla"]["clase"] == "foto":
+            foto |= z["_mask"]
+        if z["regla"]["clase"] == "aeromodelismo":
+            aerom |= z["_mask"]
+    a_m = _metros(float(np.mean(lat)))
+    if urb:
+        u = a_m(unary_union([g for g, _ in urb])).buffer(urbano.RADIO - 10)
+        k = np.cos(np.radians(float(np.mean(lat)))) * 111320.0
+        urb_m = shapely.contains_xy(u, lon * k, lat * 110540.0)
+    else:
+        urb_m = np.zeros(n, bool)
+    naturales = []
+    for g, info in enp:
+        m = shapely.contains_xy(g, lon, lat)
+        if m.any() and not any(x["nombre"] == info["nombre"] and x["tipo"] == info["tipo"] for x in naturales):
+            naturales.append({**info, "tramos": runs(m, km), "_mask": m, "_geom": g})
+        elif m.any():
+            x = next(x for x in naturales if x["nombre"] == info["nombre"] and x["tipo"] == info["tipo"])
+            x["_mask"] |= m
+            x["tramos"] = runs(x["_mask"], km)
+    nat_m = np.zeros(n, bool)
+    for x in naturales:
+        nat_m |= x["_mask"]
+
+    # tramos homogéneos
+    def letras(i):
+        return "".join(c for c, v in (("U", urb_m[i]), ("N", nat_m[i]), ("F", foto[i]), ("A", aerom[i])) if v)
+    tramos, ini = [], 0
+    for i in range(1, n + 1):
+        if i == n or limita[i] != limita[ini] or letras(i) != letras(ini):
+            tramos.append((ini, i - 1))
+            ini = i
+    fus = []
+    for a, b in tramos:                    # tramos de menos de 100 m con el mismo límite: al anterior
+        if fus and b - a < 4 and limita[a] == limita[fus[-1][0]]:
+            fus[-1] = (fus[-1][0], b)
+        else:
+            fus.append((a, b))
+    filas = []
+    for a, b in fus:
+        s = slice(a, b + 1)
+        li = int(limita[a])
+        z = lista[li] if li >= 0 else None
+        tmin, tmax = float(techo[s].min()), float(techo[s].max())
+        if tmax <= 0:
+            estado = "prohibido de hecho" if z and z["regla"]["clase"] == "amsl" else "prohibido sin coordinar"
+        elif tmin <= 0:
+            estado = "en parte prohibido"
+        elif tmin < TECHO_ABIERTA:
+            estado = "limitado"
+        else:
+            estado = "120 m"
+        av = sorted(set("".join(letras(i) for i in range(a, b + 1))), key="UNFA".index)
+        filas.append({"km_ini": round(float(km[a]), 1), "km_fin": round(float(km[b]), 1),
+                      "ter_min": float(np.nanmin(ter[s])), "ter_max": float(np.nanmax(ter[s])),
+                      "techo_min": tmin, "techo_max": tmax, "estado": estado,
+                      "zona": f"{z['n']}. {z['nombre']}" if z else "Categoría abierta",
+                      "techo_abs": z["regla"].get("techo") if z and z["regla"]["clase"] == "amsl" else None,
+                      "avisos": "".join(av)})
+
+    lim_pt = np.where(techo <= 0, 0, np.where(techo < TECHO_ABIERTA, 1, 2))
+    paso = float(km[1] - km[0]) if n > 1 else 0
+    res = {"version": VERSION, "nombre": nombre, "gpx": str(gpx), "fecha": fecha.isoformat() if fecha else None,
+           "generado": datetime.now().isoformat(timespec="seconds"), "km_total": round(float(km[-1]), 1),
+           "fuente_terreno": fuente_ter, "ter_min": float(np.nanmin(ter)), "ter_max": float(np.nanmax(ter)),
+           "km_prohibido": round(float((lim_pt == 0).sum() * paso), 1),
+           "km_limitado": round(float((lim_pt == 1).sum() * paso), 1),
+           "km_libre": round(float((lim_pt == 2).sum() * paso), 1),
+           "de_hecho": runs(neg, km), "tramos": filas,
+           "zonas": [{k: v for k, v in z.items() if not k.startswith("_")} for z in lista],
+           "naturales": [{k: v for k, v in x.items() if not k.startswith("_")} for x in naturales],
+           "urbano": runs(urb_m, km), "urbano_error": err_urb,
+           "urbano_texto": zonas.texto((urbano_enaire or {}).get("description") or ""),
+           "foto": runs(foto, km), "aeromodelismo": runs(aerom, km), "url_interior": URL_INTERIOR}
+    if fecha:
+        lim = fecha - timedelta(days=5)
+        res["comunicar_antes"] = lim.isoformat()
+        res["plazo_vencido"] = date.today() > lim
+
+    carpeta = carpeta_para(nombre, fecha)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    (carpeta / "analisis.json").write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str))
+    aviso("Mapa, perfil y documento PDF…")
+    import informe
+    informe.generar(res, carpeta, {"lat": lat, "lon": lon, "km": km, "ter": ter, "techo": techo,
+                                   "zonas": lista, "naturales": naturales, "urbano": urb})
+    aviso(f"Hecho: {carpeta}")
+    return carpeta

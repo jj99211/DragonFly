@@ -1,0 +1,64 @@
+# Manual de instalación de DragonFly
+
+DragonFly es una aplicación web local: un pequeño servidor en Python (Flask) que solo escucha en `127.0.0.1:8868` y se usa desde el navegador. Funciona en Linux.
+
+## 1. Requisitos
+
+- Linux con escritorio (probado en KDE Plasma sobre Wayland).
+- El Python de VenB en `~/.venb/python/venb`, con flask, shapely 2, numpy, matplotlib, reportlab, Pillow y markdown. DragonFly no instala su propio Python.
+- `rsync` y un navegador.
+- Conexión a internet para analizar rutas.
+
+## 2. Instalar o actualizar
+
+Desde la carpeta del código (`DragonFly-app/`):
+
+```
+./instalar.sh
+```
+
+El instalador:
+
+- copia el programa en `/ARCHIVOS/14_APLICACIONES/DragonFly/DragonFly/`;
+- crea `/ARCHIVOS/14_APLICACIONES/DragonFly/DragonFly-datos/` si no existe (los datos nunca se tocan);
+- crea el lanzador `DragonFly.desktop` en el menú de aplicaciones y en el Escritorio, con el icono de la libélula.
+
+Para actualizar a mano, basta con volver a ejecutarlo. Normalmente no hace falta: la aplicación se actualiza sola desde las Releases de GitHub (botón **Actualizar** en la cabecera cuando hay una versión nueva).
+
+## 3. Carpetas
+
+| Carpeta | Contenido |
+|---|---|
+| `DragonFly/` | El programa. |
+| `DragonFly-datos/informes/` | Un informe por carpeta `AAAAMMDD_<ruta>`. |
+| `DragonFly-datos/entrada/` | Los GPX subidos. |
+| `DragonFly-datos/cache/` | Teselas del MDT05, del mapa del IGN y respuestas de OpenStreetMap. |
+| `DragonFly-datos/dragonfly.log` | Registro del servidor. |
+
+La variable de entorno `DRAGONFLY_DATOS` cambia la carpeta de datos (útil para pruebas).
+
+## 4. Arrancar a mano
+
+```
+/ARCHIVOS/14_APLICACIONES/DragonFly/DragonFly/dragonfly.sh
+```
+
+## 5. Desinstalar
+
+Borra `/ARCHIVOS/14_APLICACIONES/DragonFly/` (con los datos, si ya no los quieres) y los ficheros `DragonFly.desktop` del Escritorio y de `~/.local/share/applications`.
+
+## 6. Publicar una versión (desarrollo)
+
+1. Sube `VERSION` en `dragonfly/config.py` y anota los cambios en `CAMBIOS.md`.
+2. Haz commit.
+3. Ejecuta `scripts/publicar.sh`: genera los manuales en PDF, crea el ZIP `DragonFly-X.YZ.zip`, etiqueta `vX.YZ` y crea la Release en GitHub con el ZIP y los manuales. Las instalaciones la verán en unas horas como mucho.
+
+## 7. Manuales en PDF
+
+Los PDF de los manuales se generan desde estos mismos textos con Google Chrome sin ventana:
+
+```
+scripts/manuales.sh
+```
+
+Hay que ejecutarlo en cada versión antes de etiquetarla.

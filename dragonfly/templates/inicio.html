@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% block cuerpo %}
+<h2>Rutas de VenB</h2>
+{% if rutas %}<table><tr><th>Ruta</th><th>Salida</th><th>Fecha del vuelo</th><th></th></tr>
+{% for r in rutas %}<tr><form method="post" action="/analizar">
+<td>{{ r.nombre }}</td><td>{{ r.salida.strftime('%d/%m/%Y %H:%M') if r.salida else '—' }}</td>
+<td><input type="date" name="fecha" value="{{ r.salida.date().isoformat() if r.salida else '' }}"></td>
+<td><input type="hidden" name="ruta" value="{{ r.id }}"><button class="principal">Analizar</button></td></form></tr>{% endfor %}
+</table>{% else %}<p>No se han encontrado rutas en el planificador de VenB.</p>{% endif %}
+
+<h2>Otro track (GPX)</h2>
+<form class="caja" method="post" action="/analizar" enctype="multipart/form-data">
+<input type="file" name="gpx" accept=".gpx" required> &nbsp; Nombre <input type="text" name="nombre" size="24">
+&nbsp; Fecha del vuelo <input type="date" name="fecha" value="{{ hoy }}"> &nbsp; <button class="principal">Analizar</button></form>
+<p class="pq">La fecha sirve para el plazo de comunicación en zona urbana (5 días naturales) y para las zonas temporales.</p>
+
+{% if informes %}<h2>Informes hechos</h2><table><tr><th>Ruta</th><th>Fecha del vuelo</th><th>Consulta</th><th></th></tr>
+{% for i in informes %}<tr><td>{{ i.nombre }}</td><td>{{ fdate(i.fecha) if i.fecha else '—' }}</td>
+<td>{{ fdate(i.generado) }} {{ i.generado[11:16] }}</td><td><a class="boton" href="/informe/{{ i.carpeta }}">Ver</a></td></tr>{% endfor %}
+</table>{% endif %}
+{% endblock %}

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>{% block titulo %}DragonFly{% endblock %}</title>
+<link rel="icon" href="{{ url_for('static', filename='dragonfly.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}"></head>
+<body{% if pdf %} class="impreso"{% endif %}><header><a href="/"><img src="{{ url_for('static', filename='dragonfly.svg') }}" alt=""></a>
+<div><h1>DragonFly</h1><div class="sub">Zonas restringidas para el dron en tus rutas · {{ VERSION }}</div></div>
+<nav><a class="boton" href="/manuales">Manuales</a>
+<form method="post" action="/salir"><button>Cerrar DragonFly</button></form></nav></header>
+{% set nv = nueva_version() %}{% if nv and not pdf %}<div class="nueva">Hay una versión nueva: <b>{{ nv.version }}</b>.
+{% if no_actualizable() %}No se puede actualizar sola ({{ no_actualizable() }}). <a href="{{ nv.pagina }}" target="_blank">Descargar</a>
+{% else %}<form method="post" action="/actualizar"><button class="principal">Actualizar</button></form>{% endif %}</div>{% endif %}
+<main>{% block cuerpo %}{% endblock %}</main></body></html>

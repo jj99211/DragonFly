@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% block titulo %}DragonFly · {{ r.nombre }}{% endblock %}{% block cuerpo %}
+<h2>{{ r.nombre }}</h2>
+<p>Fecha del vuelo: {{ fdate(r.fecha) if r.fecha else 'sin indicar' }} · {{ '%.1f'|format(r.km_total) }} km ·
+Terreno {{ '%.0f'|format(r.ter_min) }}–{{ '%.0f'|format(r.ter_max) }} m ({{ r.fuente_terreno }}) ·
+<span class="pq">consulta {{ fdate(r.generado) }} {{ r.generado[11:16] }}</span></p>
+<div class="acciones">
+{% if pdf %}<a class="boton principal" href="/fichero/{{ carpeta }}/{{ pdf }}" target="_blank">Ver el PDF</a>
+<form method="post" action="/abrir/{{ carpeta }}" onsubmit="fetch(this.action,{method:'post',body:new FormData(this)});return false">
+<input type="hidden" name="que" value="pdf"><button>Abrir en el escritorio</button></form>{% endif %}
+<form method="post" action="/abrir/{{ carpeta }}" onsubmit="fetch(this.action,{method:'post',body:new FormData(this)});return false">
+<button>Abrir la carpeta</button></form>
+<a class="boton" href="/">Volver</a></div>
+<ul class="resumen">
+<li>Hasta 120 m: <b>{{ r.km_libre }} km</b> · techo menor: <b>{{ r.km_limitado }} km</b> · prohibido o con coordinación: <b>{{ r.km_prohibido }} km</b>.</li>
+{% if r.de_hecho %}<li class="aviso">Prohibido de hecho (techo bajo el terreno): km {{ fkm(r.de_hecho) }}.</li>{% endif %}
+{% if r.urbano %}<li><b>Zona urbana</b> en km {{ fkm(r.urbano) }}{% if r.comunicar_antes %}: comunica al Ministerio del Interior como tarde el
+<b>{{ fdate(r.comunicar_antes) }}</b>{% if r.plazo_vencido %} <span class="aviso">(plazo vencido: no vueles ahí)</span>{% endif %}{% endif %}.</li>{% endif %}
+{% if r.urbano_error %}<li class="aviso">No se han podido comprobar las zonas urbanas.</li>{% endif %}
+{% for x in r.naturales %}<li>{{ x.tipo }} «{{ x.nombre }}», km {{ fkm(x.tramos) }}: posible normativa medioambiental.</li>{% endfor %}
+{% if r.foto %}<li>Vuelo fotográfico restringido (CECAF) en km {{ fkm(r.foto) }}.</li>{% endif %}
+</ul>
+<img class="mapa" src="/fichero/{{ carpeta }}/mapa.svg" alt="Mapa">
+<img class="mapa" src="/fichero/{{ carpeta }}/perfil.svg" alt="Perfil">
+<h2>Tramos</h2>
+<table><tr><th>Km</th><th>Terreno</th><th>Techo sobre el suelo</th><th>Situación</th><th>Zona que limita</th><th>Avisos</th></tr>
+{% for t in r.tramos %}<tr><td>{{ '%.1f'|format(t.km_ini) }}–{{ '%.1f'|format(t.km_fin) }}</td>
+<td>{{ '%.0f'|format(t.ter_min) }}–{{ '%.0f'|format(t.ter_max) }} m</td>
+<td>{% if (t.techo_max - t.techo_min) < 1 %}{{ '%.0f'|format(t.techo_min) }} m{% else %}{{ '%.0f'|format(t.techo_min) }}–{{ '%.0f'|format(t.techo_max) }} m{% endif %}</td>
+<td>{{ t.estado }}{% if t.techo_abs %} (techo {{ '%.0f'|format(t.techo_abs) }} m s.n.m.){% endif %}</td><td>{{ t.zona }}</td><td>{{ t.avisos }}</td></tr>{% endfor %}
+</table>
+<p class="pq">U = urbano · N = espacio natural · F = foto CECAF · A = aeromodelismo. Las reglas de cada zona y sus contactos, en el PDF.</p>
+{% endblock %}

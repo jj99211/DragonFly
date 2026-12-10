@@ -1,0 +1,87 @@
+# Manual de usuario de DragonFly
+
+DragonFly toma una ruta (del planificador de VenB o un GPX cualquiera) y te dice, kilómetro a kilómetro, **hasta qué altura puedes volar el dron**, dónde está prohibido y qué avisos hay (zona urbana, espacio natural, vuelo fotográfico, aeromodelismo). El resultado es un informe en PDF con mapa, perfil, tabla de tramos y la ficha de cada zona con sus contactos.
+
+El documento es **orientativo**. La víspera del vuelo consulta siempre ENAIRE Drones (NOTAM y zonas temporales).
+
+## 1. Abrir y cerrar
+
+- Abre DragonFly con el icono de la libélula del escritorio o del menú de aplicaciones. Se abre una página en el navegador (`http://127.0.0.1:8868`). Si ya estaba en marcha, solo se abre la página.
+- Para cerrarla, pulsa **Cerrar DragonFly** (arriba a la derecha). Cerrar la pestaña no la detiene.
+- Los manuales están en el botón **Manuales** de la cabecera, en pantalla y en PDF.
+
+## 2. Analizar una ruta
+
+### 2.1. Una ruta de VenB
+
+La tabla **Rutas de VenB** lista las rutas del planificador de VenB, la más reciente primero. La fecha del vuelo viene de la salida de la ruta; cámbiala si vas a volar otro día. Pulsa **Analizar**.
+
+DragonFly solo lee los datos de VenB: nunca escribe en ellos.
+
+### 2.2. Otro track (GPX)
+
+En **Otro track (GPX)** elige el fichero, ponle un nombre (si no, se usa el del fichero) y la fecha del vuelo, y pulsa **Analizar**. El GPX se guarda en `DragonFly-datos/entrada/`.
+
+### 2.3. La fecha del vuelo
+
+Sirve para dos cosas:
+
+- el **plazo de comunicación en zona urbana**: el último día es la fecha del vuelo menos 5 días naturales;
+- las **zonas temporales**: una zona con fechas de validez que no incluyen el día del vuelo no se tiene en cuenta.
+
+### 2.4. Mientras analiza
+
+Se ve el progreso paso a paso: terreno, zonas de ENAIRE, espacios naturales, zonas urbanas y el informe. La primera vez en una zona tarda más, porque se descarga el modelo del terreno del IGN; después queda en la caché. La consulta de zonas urbanas (OpenStreetMap) puede tardar varios minutos en rutas largas.
+
+## 3. El informe
+
+Al terminar se abre la página del informe:
+
+- **Resumen**: kilómetros en los que puedes volar hasta 120 m, con techo menor y prohibidos o con coordinación; tramos **prohibidos de hecho**; zona urbana con la fecha límite de comunicación; espacios naturales; vuelo fotográfico.
+- **Mapa** y **perfil**. En el perfil, sobre el terreno (gris), la franja de color llega a la altitud máxima permitida en cada punto.
+- **Tramos**: para cada tramo, el terreno, el techo sobre el suelo, la situación, la zona que lo limita y los avisos (U urbano, N espacio natural, F foto CECAF, A aeromodelismo).
+- Botones: **Ver el PDF** (en el navegador), **Abrir en el escritorio** (con el visor de PDF), **Abrir la carpeta** y **Volver**.
+
+El PDF añade la ficha de cada zona que cruza la ruta: la regla aplicada, el cálculo del techo, los contactos para coordinar y el texto de ENAIRE.
+
+Los informes hechos se listan en la página de inicio (**Informes hechos**) y se guardan en `DragonFly-datos/informes/AAAAMMDD_<ruta>/` (PDF, `mapa.svg`, `perfil.svg` y `analisis.json`). Si analizas otra vez la misma ruta con la misma fecha, el informe se sustituye.
+
+## 4. Cómo se calcula
+
+El track se remuestrea cada 25 m. En cada punto se toman todas las zonas que lo contienen y el **techo neto** es el menor de todos ellos y del límite de 120 m de la categoría abierta.
+
+### 4.1. Zonas aeronáuticas (ENAIRE)
+
+1. Si el texto de la zona dice «altura máxima de N m» (TMA, ATZ, CTR), el techo es N m sobre el suelo.
+2. Si la zona empieza a una altura (`lower` > 0) y el texto da el punto de referencia del aeródromo (X m, o en pies, que se pasan a metros), el techo absoluto es X + lower (m sobre el nivel del mar). El margen es ese techo menos el terreno; si es 0 o menos, el vuelo está **prohibido de hecho**.
+3. Si la zona empieza a una altura sin referencia, el techo es esa altura sobre el suelo (o sobre el nivel del mar si es AMSL).
+4. Si la zona empieza en el suelo (`lower` = 0), está **prohibido salvo coordinación o permiso**.
+
+Las zonas de vuelo fotográfico (CECAF) y de aeromodelismo son avisos, no techos. Una zona cuyo límite superior (AMSL) queda bajo el terreno no se aplica.
+
+### 4.2. Avisos
+
+- **Espacios naturales y ZEPA** (datos no AIP): no prohíben el vuelo, pero puede haber normativa medioambiental. El informe da el gestor.
+- **Zona urbana**: núcleos, polígonos y parques de OpenStreetMap a menos de 50 m del track. Hay que comunicar el vuelo al Ministerio del Interior con **5 días naturales** de antelación. El informe da el último día y avisa si el plazo ya ha vencido. Si la consulta falla, el informe dice que no se han podido comprobar las zonas urbanas.
+
+## 5. Fuentes
+
+- Zonas UAS de ENAIRE (infraestructuras, aeronáuticas y entorno urbano).
+- Espacios naturales y ZEPA de ENAIRE (datos no AIP).
+- Zonas urbanas: OpenStreetMap (Overpass).
+- Terreno: MDT05 del IGN. Si la ruta pide demasiadas teselas o no hay dato, se usa la altitud del GPX.
+- Mapa de fondo: IGN Base.
+
+Hace falta conexión a internet para analizar. Las descargas se guardan en `DragonFly-datos/cache/`.
+
+## 6. Versiones nuevas
+
+DragonFly busca versiones nuevas en GitHub al arrancar y cada 4 horas. Si hay una, aparece un aviso en la cabecera con el botón **Actualizar**: la descarga, comprueba que llega entera y sin alterar, se cierra, se instala y se vuelve a abrir sola. La página se recarga cuando está lista. Tus informes y la caché no se tocan.
+
+En **Manuales** → **Versiones** ves la versión instalada y la última publicada, y puedes **Buscar ahora**.
+
+## 7. Problemas
+
+- **La página no se abre**: espera unos segundos y recarga. Mira `DragonFly-datos/dragonfly.log`.
+- **«No se han podido comprobar las zonas urbanas»**: los servidores de OpenStreetMap estaban saturados. Repite el análisis más tarde; lo ya descargado queda en la caché 30 días.
+- **No sale una ruta de VenB**: la ruta tiene que tener un GPX en su carpeta `entrada/` del planificador.

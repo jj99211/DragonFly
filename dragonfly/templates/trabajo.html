@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block cuerpo %}
+<h2>Analizando «{{ t.nombre }}»…</h2>
+<div class="log" id="log"></div>
+<p class="pq">La primera vez en una zona tarda más: se descarga el modelo del terreno del IGN.</p>
+<script>
+async function mirar() {
+  const r = await (await fetch("/estado/{{ tid }}")).json();
+  const l = document.getElementById("log"); l.textContent = r.log.join("\n"); l.scrollTop = l.scrollHeight;
+  if (r.fin && r.carpeta) location.href = "/informe/" + r.carpeta;
+  else if (!r.fin) setTimeout(mirar, 1000);
+}
+mirar();
+</script>{% endblock %}
