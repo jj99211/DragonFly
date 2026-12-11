@@ -339,6 +339,35 @@ function revisarFondo() {
   $("aviso-mapa").hidden = ts.length > 0 && ts.some(t => t.dataset.ok === "1");
 }
 
+// ---------- mapa base (espana.json, va con la app; scripts/mapa_base.py): tierra, provincias, ríos, autovías y poblaciones.
+// Se dibuja debajo del fondo, así que solo se ve donde no hay imágenes guardadas.
+let BASE = null, capaRotulos = null;
+const ZOOM_ROTULO = [0, 5, 8, 10, 11.5];                  // zoom mínimo para rotular cada rango de población
+const ll = c => c.map(([x, y]) => [y, x]);
+async function mapaBase() {
+  try { BASE = await (await fetch("espana.json")).json(); } catch (e) { return; }
+  const r = L.canvas({ pane: "base", padding: 0.3 }), o = { renderer: r, interactive: false };
+  L.polygon(BASE.vecinos.map(p => p.map(ll)), { ...o, stroke: true, color: "#c9c4b6", weight: 1, fillColor: "#e7e3d8", fillOpacity: 1 }).addTo(mapa);
+  L.polygon(BASE.espana.map(p => p.map(ll)), { ...o, stroke: true, color: "#8a9aa3", weight: 1.2, fillColor: "#f7f5ee", fillOpacity: 1 }).addTo(mapa);
+  L.polyline(BASE.provincias.map(ll), { ...o, color: "#a39a8a", weight: 1, dashArray: "4 3" }).addTo(mapa);
+  L.polyline(BASE.rios.map(ll), { ...o, color: "#86b6d6", weight: 1.3 }).addTo(mapa);
+  L.polyline(BASE.vias.map(ll), { ...o, color: "#d9a066", weight: 1.6 }).addTo(mapa);
+  capaRotulos = L.layerGroup().addTo(mapa);
+  mapa.on("zoomend moveend", rotular); rotular();
+}
+function rotular() {
+  if (!BASE || !capaRotulos) return;
+  capaRotulos.clearLayers();
+  const z = mapa.getZoom(), b = mapa.getBounds().pad(0.1);
+  let n = 0;
+  for (const [x, y, nom, rango] of BASE.pueblos) {     // ordenados por rango: los grandes primero
+    if (z < ZOOM_ROTULO[rango] || !b.contains([y, x])) continue;
+    L.marker([y, x], { pane: "base-rotulos", interactive: false, keyboard: false,
+      icon: L.divIcon({ className: "pueblo r" + rango, html: `<i></i><span>${esc(nom)}</span>`, iconSize: [8, 8], iconAnchor: [4, 4] }) }).addTo(capaRotulos);
+    if (++n >= 250) break;
+  }
+}
+
 // ---------- una ruta
 let mapa = null, fondo = null, capaZonas = null, capaTrack = null, marca = null, Rt = null, Z = null, RES = null, rutaId = null, paso = null;
 let MODO = "ruta", UASZ = [], ultimaPos = null;           // MODO: «ruta» o «lugar» (Volar aquí); UASZ: las zonas de Z
@@ -346,6 +375,9 @@ const AVISO_VENB = "Esa zona no se ha descargado en local en la aplicación de n
 function prepararMapa() {
   if (mapa) return;
   mapa = L.map("mapa", { zoomSnap: 0.25, maxZoom: 18 });
+  mapa.createPane("base").style.zIndex = 150;            // debajo del fondo (tilePane: 200)
+  mapa.createPane("base-rotulos").style.zIndex = 160;
+  mapaBase();
   fondo = new Fondo({ maxZoom: 18, attribution: "Mapa © IGN / OpenTopoMap, guardado en el móvil" }).addTo(mapa);
   fondo.on("load", revisarFondo);
   fondo.on("tileunload", e => { const i = e.tile.querySelector("img"); if (i) URL.revokeObjectURL(i.src); });

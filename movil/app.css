@@ -61,7 +61,14 @@ body.en-ruta #pie, body.en-ruta #cabecera { display: none; }
 #barra-ruta small { opacity: .85; font-size: 12px; }
 #barra-ruta .fecha { font-size: 12px; display: flex; flex-direction: column; }
 #barra-ruta input { font: inherit; font-size: 14px; border-radius: 6px; border: 0; padding: 3px 4px; }
-#mapa { flex: 1; background: #e8ecee; }
+#mapa { flex: 1; background: #cfe2ec; }                 /* mar: lo que no cubre el mapa base */
+.pueblo { pointer-events: none; }
+.pueblo i { position: absolute; left: 1px; top: 1px; width: 6px; height: 6px; border-radius: 50%; background: #5b6770; border: 1px solid #fff; }
+.pueblo span { position: absolute; left: 10px; top: -5px; white-space: nowrap; font-size: 11px; color: #3c464d;
+               text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
+.pueblo.r1 span { font-size: 13px; font-weight: 700; color: #22303a; top: -7px; }
+.pueblo.r1 i { width: 8px; height: 8px; left: 0; top: 0; background: #22303a; }
+.pueblo.r2 span { font-size: 12px; font-weight: 600; }
 .tesela { overflow: hidden; }
 .tesela img { position: absolute; max-width: none; }
 #aviso-mapa { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); z-index: 500; margin: 0; width: max-content;

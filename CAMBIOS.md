@@ -1,5 +1,10 @@
 # Cambios de DragonFly
 
+## 1.09 (11/12/2026)
+
+- **DragonFly móvil: mapa base de España, siempre disponible.** Donde no hay mapa descargado, en vez de un fondo vacío se ve la silueta de España y sus vecinos, los límites de provincia, los ríos grandes, las autovías y las poblaciones de más de 3000 habitantes (más nombres cuanto más se amplía). Va con la app (unos 270 KB) y funciona sin conexión desde el primer momento. Fuentes: Natural Earth (dominio público) y GeoNames (CC BY 4.0). Se genera con `scripts/mapa_base.py`.
+- DragonFly de escritorio no cambia (solo el número de versión).
+
 ## 1.08 (11/12/2026)
 
 - **Cálculo: no se aplican las zonas que empiezan más arriba de lo que sube el dron.** Una zona cuyo límite inferior (AMSL) queda a 120 m o más sobre el terreno ya no limita. Antes, la TMA de Sevilla (desde FL145) y la CTA de Granada (desde 7500 ft) daban 60 m en el sur de Jaén por el texto «altura máxima de 60 m», aunque ENAIRE Drones permite 120 m. Las zonas con límite inferior AGL y las referidas al punto de referencia del aeródromo no cambian. En DragonFly de escritorio y en DragonFly móvil.
