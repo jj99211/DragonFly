@@ -14,22 +14,31 @@
 </head>
 <body>
 <header id="cabecera">
-  <img src="icono-192.png" alt="" width="34" height="34">
-  <div><b>DragonFly móvil</b><small>Restricciones para volar el dron</small></div>
+  <svg class="fondo-track" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M-10 140 C 60 120, 90 60, 160 80 S 260 150, 300 90 S 370 20, 410 30" fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="10" stroke-linecap="round"/>
+    <path d="M-10 140 C 60 120, 90 60, 160 80 S 260 150, 300 90 S 370 20, 410 30" fill="none" stroke="#e8642c" stroke-opacity=".55" stroke-width="3.5" stroke-dasharray="10 7" stroke-linecap="round"/>
+  </svg>
+  <div class="marca">
+    <div><h1>DragonFly <small>móvil</small></h1><p>Dónde y hasta qué altura puedes volar el dron, aquí o a lo largo de tu ruta</p></div>
+  </div>
 </header>
 
 <!-- ---------- rutas guardadas -->
 <main id="pantalla-lista">
   <p id="aviso-lista" class="aviso" hidden></p>
   <section id="aqui-caja">
+    <div class="aqui-fila">
+      <img src="dragonfly.svg" alt="DragonFly" width="88" height="88">
+      <div class="aqui-texto"><b>¿Puedo volar aquí?</b><span>Techo, zonas y avisos en tu posición, al momento</span></div>
+    </div>
     <button type="button" class="boton principal grande" id="volar-aqui"><span aria-hidden="true">📍</span> Volar aquí</button>
-    <p class="suave">Sin ruta: comprueba al momento si puedes volar donde estás. Descarga las zonas de ENAIRE, la altitud del terreno y un mapa básico del IGN de unos 5 km a tu alrededor (hace falta cobertura; después funciona sin ella).</p>
+    <p class="suave">Sin ruta. Descarga las zonas de ENAIRE, la altitud del terreno y un mapa básico del IGN de unos 5 km a tu alrededor (hace falta cobertura; después funciona sin ella).</p>
     <div id="lugar-guardado"></div>
   </section>
   <h2 class="seccion">Rutas</h2>
   <section id="lista" aria-live="polite"></section>
   <section id="venb" hidden>
-    <h2 class="seccion">En VenB móvil</h2>
+    <h2 class="seccion con-logo"><img src="venb.png" alt="" width="28" height="28"> En VenB móvil</h2>
     <p class="suave">Rutas guardadas en VenB móvil en este móvil. Al añadir una, DragonFly guarda su propia copia y descarga sus zonas.</p>
     <div id="lista-venb"></div>
   </section>
@@ -85,7 +94,7 @@
      <button type="button" class="boton" id="nueva-cancelar">Cancelar</button></p>
 </dialog>
 
-<footer id="pie">DragonFly móvil <span id="version"></span> · © José A. Jiménez (<a href="https://www.vivirenbici.es" target="_blank" rel="noopener">vivirenbici.es</a>) · Licencia <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a> · Zonas: ENAIRE · Terreno y mapa de «Volar aquí»: IGN · Mapas de las rutas: los guardados por VenB móvil (IGN, OpenTopoMap)</footer>
+<footer id="pie"><a class="familia" href="https://www.vivirenbici.es" target="_blank" rel="noopener"><img src="venb.png" alt="" width="40" height="40"><span>Hermana de <b>VenB</b>, rutas en bici</span></a><span>DragonFly móvil <span id="version"></span> · © José A. Jiménez (<a href="https://www.vivirenbici.es" target="_blank" rel="noopener">vivirenbici.es</a>) · Licencia <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a> · Zonas: ENAIRE · Terreno y mapa de «Volar aquí»: IGN · Mapas de las rutas: los guardados por VenB móvil (IGN, OpenTopoMap)</span></footer>
 
 <script>const VERSION_APP = "__VERSION__";</script>
 <script src="leaflet.js"></script>

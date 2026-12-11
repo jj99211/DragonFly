@@ -151,6 +151,13 @@ const DFMotor = (() => {
     return { zonas, naturales };
   }
 
+  // zonas.por_encima: la zona empieza más arriba de lo que puede subir el dron (p. ej. TMA a FL145 con «altura máxima
+  // de 60 m» en el texto; solo límite inferior AMSL). No se usa con la regla 2 (límite sobre el punto de referencia del aeródromo)
+  function porEncima(r, ter) {
+    if (!r.lower || r.lower <= 0 || r.ref || String(r.lower_ref || "").toUpperCase() !== "AMSL") return false;
+    return ter != null && r.lower - ter >= TECHO_ABIERTA;   // solo AMSL: con AGL, ENAIRE da un valor genérico
+  }
+
   // un punto: techo neto y todo lo que hay en él (analisis.analizar, punto a punto). ter: altitud del terreno (m) o null
   function enPunto(Z, lon, lat, ter, fecha) {
     let techo = TECHO_ABIERTA, limita = null;
@@ -159,6 +166,7 @@ const DFMotor = (() => {
       if (!vigente(z.props, fecha) || !contiene(z.G, lon, lat)) continue;
       const r = z.regla;
       if (r.upper != null && String(r.upper_ref || "").toUpperCase() === "AMSL" && ter != null && r.upper < ter) continue;  // bajo el terreno
+      if (porEncima(r, ter)) continue;   // empieza más arriba de lo que sube el dron
       let v = null;
       if (r.clase === "coordinar") v = 0;
       else if (r.clase === "agl") v = r.techo;

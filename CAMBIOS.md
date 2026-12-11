@@ -1,5 +1,10 @@
 # Cambios de DragonFly
 
+## 1.08 (11/12/2026)
+
+- **Cálculo: no se aplican las zonas que empiezan más arriba de lo que sube el dron.** Una zona cuyo límite inferior (AMSL) queda a 120 m o más sobre el terreno ya no limita. Antes, la TMA de Sevilla (desde FL145) y la CTA de Granada (desde 7500 ft) daban 60 m en el sur de Jaén por el texto «altura máxima de 60 m», aunque ENAIRE Drones permite 120 m. Las zonas con límite inferior AGL y las referidas al punto de referencia del aeródromo no cambian. En DragonFly de escritorio y en DragonFly móvil.
+- **DragonFly móvil: pantalla de inicio nueva.** Cabecera con el título, tarjeta «¿Puedo volar aquí?» con el logo junto a «Volar aquí» y el logo de VenB en «En VenB móvil» y en el pie.
+
 ## 1.07 (10/12/2026)
 
 - **DragonFly móvil: fuera del track, sin confusiones.** En una ruta, si tu posición (o el punto que tocas) está a más de 300 m del track, ya no se da un resultado que mezcla ese punto con el track: sale «Fuera del track, a X m de la ruta» con dos opciones. **Volar aquí en este punto** pasa al modo sin track en ese punto, con sus zonas, su terreno y su mapa. **Ir al track** lleva al punto más cercano del track y da su información, indicando que es la del track. «←» vuelve a la ruta.

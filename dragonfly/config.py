@@ -3,7 +3,7 @@ DragonFly © José A. Jiménez (https://www.vivirenbici.es). Licencia CC BY-NC-S
 import os
 from pathlib import Path
 
-VERSION = "1.07"
+VERSION = "1.08"
 PUERTO = 8868
 APP = Path(__file__).resolve().parent
 DATOS = Path(os.environ.get("DRAGONFLY_DATOS", "/ARCHIVOS/14_APLICACIONES/DragonFly/DragonFly-datos"))

@@ -151,6 +151,17 @@ def regla(p):
     return {**r, "clase": "coordinar", "desc": "NO permitido el vuelo salvo coordinación o permiso."}
 
 
+def por_encima(r, ter, techo=120.0):
+    """True si la zona empieza más arriba de lo que puede subir el dron (techo m sobre el terreno ter): no aplica.
+    Caso típico: TMA o CTA con límite inferior FL145 o 7500 ft AMSL cuyo texto dice «altura máxima de 60 m».
+    Solo con límite inferior AMSL: con AGL (TMA MADRID: 305 m, «límite inferior de cada sector») ENAIRE da un valor
+    genérico y se sigue aplicando la zona. No se usa con la regla 2 (límite sobre el punto de referencia del aeródromo)."""
+    lo = r.get("lower")
+    if not lo or lo <= 0 or r.get("ref") or (r.get("lower_ref") or "").upper() != "AMSL":
+        return False
+    return ter is not None and ter == ter and lo - ter >= techo
+
+
 def nombre(p, r=None):
     """Nombre legible de una zona: el de ENAIRE o, si solo trae un código, uno sacado de su texto."""
     t = (r or {}).get("texto") or texto(p.get("message") or "")

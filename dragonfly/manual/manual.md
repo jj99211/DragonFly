@@ -59,7 +59,7 @@ El track se remuestrea cada 25 m. En cada punto se toman todas las zonas que lo 
 3. Si la zona empieza a una altura sin referencia, el techo es esa altura sobre el suelo (o sobre el nivel del mar si es AMSL).
 4. Si la zona empieza en el suelo (`lower` = 0), está **prohibido salvo coordinación o permiso**.
 
-Las zonas de vuelo fotográfico (CECAF) y de aeromodelismo son avisos, no techos. Una zona cuyo límite superior (AMSL) queda bajo el terreno no se aplica.
+Las zonas de vuelo fotográfico (CECAF) y de aeromodelismo son avisos, no techos. Una zona cuyo límite superior (AMSL) queda bajo el terreno no se aplica. Tampoco una zona cuyo límite inferior (AMSL) queda a 120 m o más sobre el terreno, porque el dron no llega a ella: por ejemplo, la TMA de Sevilla (desde FL145) o la CTA de Granada (desde 7500 ft) sobre el sur de Jaén, aunque su texto diga «altura máxima de 60 m».
 
 ### 4.2. Avisos
 

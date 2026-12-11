@@ -81,6 +81,8 @@ def analizar(gpx, nombre, fecha=None, aviso=print):
             continue
         if r["upper"] is not None and (r["upper_ref"] or "").upper() == "AMSL":
             m &= ~(r["upper"] < ter)              # la zona queda por debajo del terreno: no aplica
+        if r.get("lower") and r["lower"] > 0 and not r.get("ref") and (r["lower_ref"] or "").upper() == "AMSL":
+            m &= ~(r["lower"] - ter >= TECHO_ABIERTA)   # empieza más arriba de lo que sube el dron (zonas.por_encima)
         if not m.any():
             continue
         nom_z = zonas.nombre(p, r)

@@ -4,7 +4,7 @@
 // app.js y nunca se modifican ni se borran.
 // DragonFly © José A. Jiménez (https://www.vivirenbici.es). Licencia CC BY-NC-SA 4.0.
 const VERSION = "dragonfly-app-__VERSION__";
-const APP = ["./", "index.html", "app.js", "motor.js", "app.css", "leaflet.js", "leaflet.css", "manifest.json", "icono-192.png", "icono-512.png"];
+const APP = ["./", "index.html", "app.js", "motor.js", "app.css", "leaflet.js", "leaflet.css", "manifest.json", "icono-192.png", "icono-512.png", "dragonfly.svg", "venb.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(APP.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
