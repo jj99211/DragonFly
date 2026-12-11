@@ -487,7 +487,17 @@ function veredicto(res) {
     titulo = "✅ Puedes volar hasta 120 m sobre el suelo";
     sub = "Categoría abierta: ninguna zona aeronáutica lo limita aquí.";
   }
-  return `<div class="veredicto c${cat}"><b>${titulo}</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
+  return `<div class="veredicto c${cat}"><b>${titulo}</b>${sub ? `<span>${sub}</span>` : ""}</div>` + avisoFoto(res);
+}
+// zona de vuelo fotográfico (CECAF, Ejército del Aire): no limita la altura, pero no se pueden captar imágenes sin sus
+// condiciones. Va justo debajo del veredicto para que no quede escondida tras un «120 m» en verde
+function avisoFoto(res) {
+  if (!res.avisos.foto.length) return "";
+  const n = [...new Set(res.avisos.foto.map(z => z.nombre.replace(/^Vuelo fotográfico:\s*/, "")))];
+  return `<div class="aviso-foto"><b>📷 Sin permiso, no grabes ni hagas fotos</b>
+    <span>Zona restringida al vuelo fotográfico (${esc(n.join("; "))}). Puedes volar, pero para captar imágenes o vídeo
+    pide antes las condiciones al Centro Cartográfico y Fotográfico del Ejército del Aire (CECAF):
+    <a href="mailto:cecaf@ea.mde.es">cecaf@ea.mde.es</a>.</span></div>`;
 }
 function contacto(z) {
   const partes = [];

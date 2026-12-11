@@ -1,5 +1,11 @@
 # Cambios de DragonFly
 
+## 1.10 (11/12/2026)
+
+- **DragonFly móvil: aviso destacado de vuelo fotográfico.** Si el punto está en una zona del CECAF (Ejército del Aire), justo debajo del resultado sale «📷 Sin permiso, no grabes ni hagas fotos», con el contacto del CECAF. Puedes volar, pero no captar imágenes sin sus condiciones. Antes solo salía en la lista de avisos, detrás de un «120 m» en verde (caso real: cima de La Pandera).
+- **DragonFly móvil: portada sin superposiciones.** La tarjeta «¿Puedo volar aquí?» va debajo de la cabecera, sin montarse sobre el título, y la cabecera ya no se recorta en pantallas pequeñas.
+- DragonFly de escritorio no cambia (solo el número de versión).
+
 ## 1.09 (11/12/2026)
 
 - **DragonFly móvil: mapa base de España, siempre disponible.** Donde no hay mapa descargado, en vez de un fondo vacío se ve la silueta de España y sus vecinos, los límites de provincia, los ríos grandes, las autovías y las poblaciones de más de 3000 habitantes (más nombres cuanto más se amplía). Va con la app (unos 270 KB) y funciona sin conexión desde el primer momento. Fuentes: Natural Earth (dominio público) y GeoNames (CC BY 4.0). Se genera con `scripts/mapa_base.py`.
