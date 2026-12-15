@@ -8,7 +8,11 @@
 <meta name="theme-color" content="#0d3d57">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icono-192.png">
-<link rel="apple-touch-icon" href="icono-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icono-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DragonFly">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="leaflet.css">
 <link rel="stylesheet" href="app.css">
 </head>
@@ -21,6 +25,7 @@
   <div class="marca">
     <div><h1>DragonFly <small>móvil</small></h1><p>Dónde y hasta qué altura puedes volar el dron, aquí o a lo largo de tu ruta</p></div>
   </div>
+  <div id="instalar-sitio"></div>
 </header>
 
 <!-- ---------- rutas guardadas -->
@@ -98,6 +103,7 @@
 
 <script>const VERSION_APP = "__VERSION__";</script>
 <script src="leaflet.js"></script>
+<script src="instalar.js" data-nombre="DragonFly" data-icono="icono-180.png" data-donde="instalar-sitio"></script>
 <script src="motor.js"></script>
 <script src="app.js"></script>
 </body>

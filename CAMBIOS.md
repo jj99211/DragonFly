@@ -1,5 +1,11 @@
 # Cambios de DragonFly
 
+## 1.11 (15/12/2026)
+
+- **DragonFly móvil: botón 📲 Instalar** en la portada, siempre visible mientras no esté instalada. Si el navegador permite instalarla (Chrome), lo hace al pulsarlo; si no (iPhone, Firefox, Samsung, Vivaldi y otros, o si se ha abierto dentro de WhatsApp, Gmail…), explica los pasos para ese navegador. Es `instalar.js`, el mismo que usa HeyOdin.
+- iPhone y iPad: icono propio de 180 px para la pantalla de inicio (antes podía salir solo una letra) y se abre a pantalla completa, sin la barra de Safari. En el iPhone, el botón «Instalar» explica cómo añadirla, porque Safari no deja instalarla con un botón.
+- DragonFly de escritorio no cambia (solo el número de versión).
+
 ## 1.10 (11/12/2026)
 
 - **DragonFly móvil: aviso destacado de vuelo fotográfico.** Si el punto está en una zona del CECAF (Ejército del Aire), justo debajo del resultado sale «📷 Sin permiso, no grabes ni hagas fotos», con el contacto del CECAF. Puedes volar, pero no captar imágenes sin sus condiciones. Antes solo salía en la lista de avisos, detrás de un «120 m» en verde (caso real: cima de La Pandera).
