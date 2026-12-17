@@ -7,6 +7,8 @@ import urllib.parse
 import urllib.request
 from datetime import datetime
 
+import numpy as np
+import shapely
 from shapely.geometry import shape
 
 from config import UA
@@ -16,6 +18,9 @@ UAS = "https://servais.enaire.es/insignia/rest/services/NSF_SRV/SRV_UAS_ZG_V1/Ma
 ENP = "https://servais.enaire.es/insignias/rest/services/ENP"
 CAPAS_UAS = {0: "infraestructura", 2: "aero", 3: "urbano"}
 SERV_ENP = ["ENP_APP_Local_V4", "ZGUAS_Medioambiental_pruebas"]
+# sectores de los TMA y CTA, con su límite inferior real (la zona UAS solo trae un valor genérico, 305 m AGL)
+SECTORES = "https://servais.enaire.es/insignias/rest/services/INSIGNIA_AIRAC/Aero_APP_AIRAC_Airspace_V_5/MapServer/32"
+AERODROMOS = ("Aeródromo", "Helipuerto", "Superficie", "Base militar de hidroaviones")     # extendedProperties
 
 
 def texto(h):
@@ -70,6 +75,48 @@ def zonas_uas(lat, lon, aviso=print):
     return sal, urbano
 
 
+def sector(p):
+    """{nombre, base (m), ref (AGL | AMSL)} de un sector de TMA o CTA, o None si no lo es o no trae límite inferior."""
+    v, u = p.get("DISTVERTLOWER_VAL"), (p.get("DISTVERTLOWER_UOM") or "").upper()
+    if p.get("TYPE_CODE") not in ("TMA-P", "CTA-P") or v is None or u not in ("FT", "M", "FL"):
+        return None
+    base = float(v) * {"FT": PIE_M, "M": 1.0, "FL": 100 * PIE_M}[u]
+    # HEIG: sobre el suelo; HEISG: «AGL/AMSL» (sobre el suelo en tierra, sobre el mar en el mar); lo demás, s.n.m.
+    ref = "AGL" if (p.get("DISTVERTLOWER_CODE") or "").upper() in ("HEIG", "HEISG") else "AMSL"
+    return {"nombre": (p.get("NAME_TXT") or "").strip(), "base": base, "ref": ref}
+
+
+def sectores(lat, lon, aviso=print):
+    """[(geometría, sector)] de los TMA y CTA que cruza el track, o None si no se han podido consultar."""
+    aviso("  ENAIRE: sectores de TMA y CTA")
+    try:
+        fs = _consulta(SECTORES, lon, lat)
+    except Exception as ex:
+        aviso(f"  aviso: no se han podido leer los sectores de los TMA ({ex}); se aplica su límite genérico")
+        return None
+    return [(g, s) for g, s in ((g, sector(p)) for g, p in fs) if s]
+
+
+def sin_referencia(p):
+    """True si es la zona de un aeródromo o helipuerto que empieza a una altura «sobre su punto de referencia» pero
+    ENAIRE no publica la altitud de ese punto (el texto trae el paréntesis vacío)."""
+    if not p.get("lower") or float(p["lower"]) <= 0 or p.get("extendedProperties") not in AERODROMOS:
+        return False
+    return regla(p).get("ref") is None
+
+
+def estimar_referencias(uas, altitud, aviso=print):
+    """Pone en las zonas sin altitud de referencia la del terreno en su centro (p["_ref_est"]). altitud: f(lat, lon) → m o None.
+    Comprobado el 17/12/2026 con 110 aeródromos que sí la publican: error mediano 0 m; el 90 %, entre -11 y +1 m."""
+    for g, p, _ in uas:
+        if sin_referencia(p):
+            c = g.centroid
+            v = altitud(c.y, c.x)
+            p["_ref_est"] = None if v is None else round(v)
+            aviso(f"  {nombre(p)}: ENAIRE no publica su altitud; "
+                  + ("no se ha podido estimar" if v is None else f"estimada con el terreno, {v:.0f} m"))
+
+
 def espacios_naturales(lat, lon, aviso=print):
     """[(geometría, {nombre, tipo, texto, contacto})]: ENP, ZEPA y zonas medioambientales (datos no AIP)."""
     sal = []
@@ -118,7 +165,8 @@ def _fecha(v):
 def regla(p):
     """Cómo limita la zona: dict con clase
     'coordinar' (prohibido salvo coordinación o permiso), 'agl' (techo sobre el suelo), 'amsl' (techo absoluto),
-    'foto' (aviso CECAF), 'aeromodelismo' (aviso) o 'info'."""
+    'foto' (aviso CECAF), 'aeromodelismo' (aviso) o 'info'.
+    generico: TMA o CTA cuyo límite inferior es «el de cada sector»: hay que mirar el sector (aplica)."""
     t = texto(p.get("message") or p.get("description") or "")
     uom = p.get("uom")
     lower, upper = _m(p.get("lower"), uom), _m(p.get("upper"), uom)
@@ -137,7 +185,9 @@ def regla(p):
     m = re.search(r"altura\s+máxima\s+de\s+(\d+(?:[.,]\d+)?)\s*(m|ft|pies)\b", t, re.I)
     if m:
         v = _m(float(m.group(1).replace(",", ".")), m.group(2))
-        return {**r, "clase": "agl", "techo": v, "desc": f"Máximo {v:.0f} m sobre el suelo sin coordinar."}
+        gen = bool(re.search(r"nivel\s+inferior:\s*l[íi]mites?\s+inferior(es)?\s+(de\s+)?(cada\s+)?sector", t, re.I))
+        return {**r, "clase": "agl", "techo": v, "espacio": True, "generico": gen,
+                "desc": f"Máximo {v:.0f} m sobre el suelo sin coordinar."}
     if lower and lower > 0:
         ref = re.search(r"punto\s+de\s+referencia[^()]{0,60}\(\s*(\d+(?:[.,]\d+)?)\s*(m|ft|pies)\b", t, re.I)
         if ref:
@@ -145,21 +195,53 @@ def regla(p):
             return {**r, "clase": "amsl", "ref": v, "techo": v + lower,
                     "desc": f"Sin coordinar, por debajo de {lower:.0f} m sobre el punto de referencia ({v:.0f} m): "
                             f"techo absoluto {v + lower:.0f} m s.n.m."}
+        if p.get("extendedProperties") in AERODROMOS:      # «sobre el punto de referencia ()»: sin altitud publicada
+            v = p.get("_ref_est")
+            if v is None:
+                return {**r, "clase": "coordinar", "desc": f"Sin coordinar, por debajo de {lower:.0f} m sobre el punto de "
+                        "referencia, pero ENAIRE no publica su altitud y no se ha podido estimar: coordina el vuelo."}
+            return {**r, "clase": "amsl", "ref": v, "ref_est": True, "techo": v + lower, "tope": lower,
+                    "desc": f"Sin coordinar, por debajo de {lower:.0f} m sobre el punto de referencia. ENAIRE no publica su "
+                            f"altitud: estimada con el terreno, unos {v:.0f} m (techo absoluto, unos {v + lower:.0f} m s.n.m.)."}
         if (p.get("lowerReference") or "").upper() == "AMSL":
             return {**r, "clase": "amsl", "ref": 0.0, "techo": lower, "desc": f"Techo absoluto {lower:.0f} m s.n.m."}
         return {**r, "clase": "agl", "techo": lower, "desc": f"Máximo {lower:.0f} m sobre el suelo sin coordinar."}
     return {**r, "clase": "coordinar", "desc": "NO permitido el vuelo salvo coordinación o permiso."}
 
 
-def por_encima(r, ter, techo=120.0):
-    """True si la zona empieza más arriba de lo que puede subir el dron (techo m sobre el terreno ter): no aplica.
-    Caso típico: TMA o CTA con límite inferior FL145 o 7500 ft AMSL cuyo texto dice «altura máxima de 60 m».
-    Solo con límite inferior AMSL: con AGL (TMA MADRID: 305 m, «límite inferior de cada sector») ENAIRE da un valor
-    genérico y se sigue aplicando la zona. No se usa con la regla 2 (límite sobre el punto de referencia del aeródromo)."""
+def valor(r, ter):
+    """Techo (m sobre el suelo) que pone la zona en cada punto del terreno ter, o None si no limita la altura."""
+    if r["clase"] == "coordinar":
+        return np.zeros_like(ter)
+    if r["clase"] == "agl":
+        return np.full_like(ter, r["techo"])
+    if r["clase"] == "amsl":
+        v = r["techo"] - ter
+        return np.minimum(v, r["tope"]) if r.get("tope") else v      # altitud estimada: nunca más que «N m sobre el suelo»
+    return None
+
+
+def base_suelo(r, ter, lat, lon, secs):
+    """Altura sobre el suelo (m) a la que empieza la zona en cada punto; 0 = desde el suelo o no se sabe.
+    Las zonas de espacio aéreo controlado son los VOLÚMENES de ese espacio (RD 517/2024, art. 42.1): por debajo de su
+    límite inferior no hay zona, aunque el texto de ENAIRE diga «altura máxima de 60 m».
+    - Límite inferior AMSL: ese límite menos el terreno.
+    - TMA o CTA con límite AGL propio («1000ft AGL»): ese límite.
+    - TMA o CTA cuyo límite es «el de cada sector»: el del sector (secs). Si no se conoce, 0 (se aplica la zona).
+    No se usa con la regla 2 (límite sobre el punto de referencia del aeródromo)."""
+    cero = np.zeros_like(ter)
     lo = r.get("lower")
-    if not lo or lo <= 0 or r.get("ref") or (r.get("lower_ref") or "").upper() != "AMSL":
-        return False
-    return ter is not None and ter == ter and lo - ter >= techo
+    if not lo or lo <= 0 or r.get("ref"):
+        return cero
+    if r.get("generico"):
+        sal = np.full_like(ter, np.inf)
+        for g, s in secs or []:
+            m = shapely.contains_xy(g, lon, lat)
+            sal = np.where(m, np.minimum(sal, s["base"] - (ter if s["ref"] == "AMSL" else 0.0)), sal)
+        return np.where(np.isfinite(sal), sal, 0.0)
+    if (r.get("lower_ref") or "").upper() == "AMSL":
+        return lo - ter
+    return np.full_like(ter, lo) if r.get("espacio") else cero
 
 
 def nombre(p, r=None):

@@ -5,6 +5,7 @@
 "use strict";
 const DFMotor = (() => {
   const PIE_M = 0.3048, TECHO_ABIERTA = 120;
+  const AERODROMOS = ["Aeródromo", "Helipuerto", "Superficie", "Base militar de hidroaviones"];   // extendedProperties
 
   // HTML de ENAIRE → texto plano (zonas.texto)
   function texto(h) {
@@ -36,7 +37,8 @@ const DFMotor = (() => {
     const m = t.match(/altura\s+máxima\s+de\s+(\d+(?:[.,]\d+)?)\s*(m|ft|pies)\b/i);
     if (m) {
       const v = aMetros(m[1].replace(",", "."), m[2]);
-      return Object.assign(r, { clase: "agl", techo: v, desc: `Máximo ${v.toFixed(0)} m sobre el suelo sin coordinar.` });
+      const generico = /nivel\s+inferior:\s*l[íi]mites?\s+inferior(es)?\s+(de\s+)?(cada\s+)?sector/i.test(t);   // TMA: el límite, en cada sector
+      return Object.assign(r, { clase: "agl", techo: v, espacio: true, generico, desc: `Máximo ${v.toFixed(0)} m sobre el suelo sin coordinar.` });
     }
     if (lower && lower > 0) {
       const ref = t.match(/punto\s+de\s+referencia[^()]{0,60}\(\s*(\d+(?:[.,]\d+)?)\s*(m|ft|pies)\b/i);
@@ -45,11 +47,27 @@ const DFMotor = (() => {
         return Object.assign(r, { clase: "amsl", ref: v, techo: v + lower,
           desc: `Sin coordinar, por debajo de ${lower.toFixed(0)} m sobre el punto de referencia (${v.toFixed(0)} m): techo absoluto ${(v + lower).toFixed(0)} m s.n.m.` });
       }
+      if (AERODROMOS.includes(p.extendedProperties)) {      // «sobre el punto de referencia ()»: sin altitud publicada
+        const v = p._ref_est;
+        if (v == null) return Object.assign(r, { clase: "coordinar", sin_ref: true, desc: `Sin coordinar, por debajo de ${lower.toFixed(0)} m sobre el punto de referencia, pero ENAIRE no publica su altitud y no se ha podido estimar: coordina el vuelo.` });
+        return Object.assign(r, { clase: "amsl", ref: v, ref_est: true, techo: v + lower, tope: lower,
+          desc: `Sin coordinar, por debajo de ${lower.toFixed(0)} m sobre el punto de referencia. ENAIRE no publica su altitud: estimada con el terreno, unos ${v.toFixed(0)} m (techo absoluto, unos ${(v + lower).toFixed(0)} m s.n.m.).` });
+      }
       if (String(p.lowerReference || "").toUpperCase() === "AMSL")
         return Object.assign(r, { clase: "amsl", ref: 0, techo: lower, desc: `Techo absoluto ${lower.toFixed(0)} m s.n.m.` });
       return Object.assign(r, { clase: "agl", techo: lower, desc: `Máximo ${lower.toFixed(0)} m sobre el suelo sin coordinar.` });
     }
     return Object.assign(r, { clase: "coordinar", desc: "NO permitido el vuelo salvo coordinación o permiso." });
+  }
+
+  // zona de aeródromo que empieza a una altura sobre su punto de referencia sin que ENAIRE publique su altitud (zonas.sin_referencia)
+  const sinReferencia = p => +p.lower > 0 && AERODROMOS.includes(p.extendedProperties) && regla(p).ref == null;
+  // sector de TMA o CTA: {nombre, base (m), ref} o null (zonas.sector)
+  function sector(p) {
+    const u = String(p.DISTVERTLOWER_UOM || "").toUpperCase(), k = { FT: PIE_M, M: 1, FL: 100 * PIE_M }[u];
+    if (!["TMA-P", "CTA-P"].includes(p.TYPE_CODE) || p.DISTVERTLOWER_VAL == null || !k) return null;
+    const ref = ["HEIG", "HEISG"].includes(String(p.DISTVERTLOWER_CODE || "").toUpperCase()) ? "AGL" : "AMSL";
+    return { nombre: String(p.NAME_TXT || "").trim(), base: p.DISTVERTLOWER_VAL * k, ref };
   }
 
   // fecha de ENAIRE (ms o ISO) → "AAAA-MM-DD" (zonas._fecha: los ms, en UTC)
@@ -139,8 +157,27 @@ const DFMotor = (() => {
     return min;
   }
 
-  // zonas guardadas → listas listas para calcular. uas: [{props, geom, capa}], nat: [{nombre, tipo, …, geom}]
-  function preparar_zonas(uas, nat) {
+  // centro (centroide, como shapely) de un polígono GeoJSON: [lon, lat]
+  function centro(g) {
+    let A = 0, X = 0, Y = 0;
+    for (const pol of g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [])
+      pol.forEach((r, k) => {
+        const [ox, oy] = r[0];
+        let a = 0, x = 0, y = 0;
+        for (let i = 1; i < r.length; i++) {
+          const x0 = r[i - 1][0] - ox, y0 = r[i - 1][1] - oy, x1 = r[i][0] - ox, y1 = r[i][1] - oy, c = x0 * y1 - x1 * y0;
+          a += c / 2; x += (x0 + x1) * c / 6; y += (y0 + y1) * c / 6;
+        }
+        if (!a) return;
+        const s = k ? -Math.abs(a) : Math.abs(a);            // los huecos restan
+        A += s; X += s * (ox + x / a); Y += s * (oy + y / a);
+      });
+    return A ? [X / A, Y / A] : null;
+  }
+
+  // zonas guardadas → listas listas para calcular. uas: [{props, geom, capa}], nat: [{nombre, tipo, …, geom}],
+  // sect: [{nombre, base, ref, geom}] o nada si no se han descargado (zonas guardadas antes de la 1.12)
+  function preparar_zonas(uas, nat, sect) {
     const zonas = uas.map((z, i) => {
       const r = regla(z.props);
       return { i, props: z.props, capa: z.capa, regla: r, nombre: nombre(z.props, r), G: preparar(z.geom),
@@ -148,29 +185,44 @@ const DFMotor = (() => {
                temporal: !!(z.props.startDateTime || z.props.endDateTime) };
     });
     const naturales = nat.map(n => Object.assign({}, n, { G: preparar(n.geom) }));
-    return { zonas, naturales };
+    const sectores = sect ? sect.map(s => Object.assign({}, s, { G: preparar(s.geom) })) : null;
+    return { zonas, naturales, sectores };
   }
 
-  // zonas.por_encima: la zona empieza más arriba de lo que puede subir el dron (p. ej. TMA a FL145 con «altura máxima
-  // de 60 m» en el texto; solo límite inferior AMSL). No se usa con la regla 2 (límite sobre el punto de referencia del aeródromo)
-  function porEncima(r, ter) {
-    if (!r.lower || r.lower <= 0 || r.ref || String(r.lower_ref || "").toUpperCase() !== "AMSL") return false;
-    return ter != null && r.lower - ter >= TECHO_ABIERTA;   // solo AMSL: con AGL, ENAIRE da un valor genérico
+  // zonas.base_suelo: altura sobre el suelo a la que empieza la zona (0 = desde el suelo o no se sabe). La zona es el
+  // VOLUMEN de espacio aéreo controlado (RD 517/2024, art. 42.1): por debajo de su límite inferior no hay zona, aunque el
+  // texto diga «altura máxima de 60 m». En los TMA de «límite inferior de cada sector», el del sector (Z.sectores).
+  // No se usa con la regla 2 (límite sobre el punto de referencia del aeródromo)
+  function baseSuelo(Z, r, lon, lat, ter) {
+    if (!r.lower || r.lower <= 0 || r.ref) return 0;
+    if (r.generico) {
+      let min = Infinity;
+      for (const s of Z.sectores || [])
+        if (contiene(s.G, lon, lat)) min = Math.min(min, s.ref !== "AMSL" ? s.base : ter == null ? 0 : s.base - ter);
+      return isFinite(min) ? min : 0;
+    }
+    if (String(r.lower_ref || "").toUpperCase() === "AMSL") return ter == null ? 0 : r.lower - ter;
+    return r.espacio ? r.lower : 0;
+  }
+  // zonas.valor: techo (m sobre el suelo) que pone la zona, o null si no limita o no se sabe el terreno
+  function valor(r, ter) {
+    if (r.clase === "coordinar") return 0;
+    if (r.clase === "agl") return r.techo;
+    if (r.clase === "amsl" && ter != null) return r.tope ? Math.min(r.techo - ter, r.tope) : r.techo - ter;
+    return null;
   }
 
   // un punto: techo neto y todo lo que hay en él (analisis.analizar, punto a punto). ter: altitud del terreno (m) o null
   function enPunto(Z, lon, lat, ter, fecha) {
     let techo = TECHO_ABIERTA, limita = null;
-    const aqui = [], avisos = { foto: [], aeromodelismo: [], naturales: [] };
+    const aqui = [], encima = [], avisos = { foto: [], aeromodelismo: [], naturales: [] };
     for (const z of Z.zonas) {
       if (!vigente(z.props, fecha) || !contiene(z.G, lon, lat)) continue;
       const r = z.regla;
       if (r.upper != null && String(r.upper_ref || "").toUpperCase() === "AMSL" && ter != null && r.upper < ter) continue;  // bajo el terreno
-      if (porEncima(r, ter)) continue;   // empieza más arriba de lo que sube el dron
-      let v = null;
-      if (r.clase === "coordinar") v = 0;
-      else if (r.clase === "agl") v = r.techo;
-      else if (r.clase === "amsl") v = ter == null ? null : r.techo - ter;
+      const base = baseSuelo(Z, r, lon, lat, ter);
+      if (base >= TECHO_ABIERTA) { if (r.espacio) encima.push({ z, base }); continue; }   // empieza más arriba de lo que sube el dron
+      const v = valor(r, ter);
       aqui.push({ z, valor: v });
       if (r.clase === "foto") avisos.foto.push(z);
       if (r.clase === "aeromodelismo") avisos.aeromodelismo.push(z);
@@ -180,13 +232,15 @@ const DFMotor = (() => {
       if (contiene(n.G, lon, lat) && !avisos.naturales.some(x => x.nombre === n.nombre && x.tipo === n.tipo)) avisos.naturales.push(n);
     const neg = techo < 0;
     const sinTerreno = ter == null && aqui.some(a => a.z.regla.clase === "amsl");
-    return { techo: Math.max(techo, 0), neg, limita, aqui, avisos, sinTerreno };
+    if (sinTerreno && techo > 0) { techo = 0; limita = aqui.find(a => a.z.regla.clase === "amsl").z; }   // no se sabe: nunca en verde
+    return { techo: Math.max(techo, 0), neg, limita, aqui, encima, avisos, sinTerreno };
   }
 
   // categoría (colores del informe): 0 prohibido o coordinar, 1 < 60 m, 2 60–119 m, 3 120 m
   const categoria = t => t <= 0 ? 0 : t < 60 ? 1 : t < TECHO_ABIERTA ? 2 : 3;
   // situación, como en la tabla de tramos del informe
   function situacion(res) {
+    if (res.sinTerreno) return "sin altitud del terreno";
     if (res.techo <= 0) return res.limita && res.limita.regla.clase === "amsl" ? "prohibido de hecho" : "prohibido sin coordinar";
     return res.techo < TECHO_ABIERTA ? "limitado" : "120 m";
   }
@@ -196,7 +250,7 @@ const DFMotor = (() => {
     return pts.map(p => {
       const r = enPunto(Z, p[1], p[0], p[3], fecha);
       const letras = (r.avisos.naturales.length ? "N" : "") + (r.avisos.foto.length ? "F" : "") + (r.avisos.aeromodelismo.length ? "A" : "");
-      return { techo: r.techo, neg: r.neg, cat: categoria(r.techo), limita: r.limita, letras };
+      return { techo: r.techo, neg: r.neg, sinTerreno: r.sinTerreno, cat: categoria(r.techo), limita: r.limita, letras };
     });
   }
 
@@ -215,7 +269,7 @@ const DFMotor = (() => {
     return sal.sort((a, b) => a.d - b.d);
   }
 
-  return { TECHO_ABIERTA, texto, regla, vigente, nombre, preparar, contiene, distancia, preparar_zonas, enPunto, categoria,
+  return { TECHO_ABIERTA, texto, regla, valor, sinReferencia, sector, centro, vigente, nombre, preparar, contiene, distancia, preparar_zonas, enPunto, categoria,
            situacion, ruta, cerca };
 })();
 if (typeof module !== "undefined") module.exports = DFMotor;

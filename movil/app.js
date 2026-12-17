@@ -12,11 +12,13 @@ const UAS = "https://servais.enaire.es/insignia/rest/services/NSF_SRV/SRV_UAS_ZG
 const CAPAS_UAS = [[0, "infraestructura"], [2, "aero"]];     // la 3 (urbano) es un polígono de toda España: no se usa
 const ENP = "https://servais.enaire.es/insignias/rest/services/ENP";
 const SERV_ENP = ["ENP_APP_Local_V4", "ZGUAS_Medioambiental_pruebas"];
+const SECTORES = "https://servais.enaire.es/insignias/rest/services/INSIGNIA_AIRAC/Aero_APP_AIRAC_Airspace_V_5/MapServer/32";   // sectores de TMA y CTA
 const URL_INTERIOR = "https://www.interior.gob.es/opencms/es/servicios-al-ciudadano/comunicacion-operaciones-de-aeronaves-pilotadas-por-control-remoto-uas/";
 const FRANJA = 2000;          // m a cada lado del track: zonas descargadas
 const CERCA_M = 1000;         // zonas cercanas que se enseñan
 const DELANTE_KM = 5;         // cambios por delante en la ruta
 const PASO_M = 25;            // track remuestreado, como en escritorio
+const MAX_GRUPOS_MDT = 400;   // peticiones de terreno al añadir una ruta (unos 800 km de track)
 const LEJOS_M = 300;          // más lejos del track: el terreno es aproximado
 const CACHE_RUTAS = "dragonfly-rutas", META = "dragonfly-rutas";
 const COL = ["#c62828", "#ef6c00", "#f9a825", "#2e7d32"];
@@ -181,7 +183,55 @@ async function descargarZonas(pts, progreso, alrededor) {     // alrededor: {lat
       catch (e) { fallos.push(c.name); }
     }
   }
-  return { uas, nat, fallos, consultado: new Date().toISOString() };
+  const sect = await sectoresYReferencias(uas, paths, d, fallos, progreso);
+  return { uas, nat, sect, fallos, consultado: new Date().toISOString() };
+}
+// sectores de los TMA (su límite inferior real) y altitud estimada de los aeródromos que ENAIRE publica sin ella
+// (la del terreno en el centro de la zona, como zonas.estimar_referencias). Devuelve los sectores, o null si fallan.
+async function sectoresYReferencias(uas, paths, d, fallos, progreso) {
+  progreso("ENAIRE: sectores de TMA", 0.96);
+  let sect = null;
+  try {
+    sect = (await consultar(SECTORES, paths, d)).map(z => { const s = DFMotor.sector(z.props); return s && Object.assign(s, { geom: z.geom }); }).filter(Boolean);
+  } catch (e) { fallos.push("sectores de TMA"); }
+  progreso("Altitud de los aeródromos (IGN)", 0.98);
+  await enParalelo(uas.filter(z => DFMotor.sinReferencia(z.props) && z.props._ref_est == null), async z => {
+    const c = DFMotor.centro(z.geom), v = c && await terrenoExacto(c[1], c[0]);
+    if (v != null) z.props._ref_est = Math.round(v);
+  });
+  return sect;
+}
+async function enParalelo(xs, f, n = 4) {
+  let i = 0;
+  const una = async () => { while (i < xs.length) await f(xs[i++]); };
+  await Promise.all(Array.from({ length: n }, una));
+}
+// Altitud real del terreno (MDT05 del IGN) en los puntos del track donde el techo depende de ella: zonas de aeródromo y
+// sectores de TMA con límite sobre el nivel del mar. La altitud de un GPX grabado puede fallar decenas de metros.
+// Los .venb.json ya la traen del MDT05. Devuelve cuántos puntos se han corregido.
+async function afinarTerreno(R, z, progreso) {
+  if (R.venb && R.pts.every(p => p[3] != null)) return 0;
+  const Zt = DFMotor.preparar_zonas(z.uas, [], z.sect);
+  const G = Zt.zonas.filter(x => x.regla.clase === "amsl").map(x => x.G).concat((Zt.sectores || []).filter(s => s.ref === "AMSL").map(s => s.G));
+  const en = R.pts.map(p => G.some(g => DFMotor.contiene(g, p[1], p[0]))), grupos = [];
+  for (let i = 0; i < en.length; i++) {
+    if (!en[i]) continue;
+    const g = grupos[grupos.length - 1];
+    if (g && i - g[0] < 80) g.push(i); else grupos.push([i]);      // hasta 2 km de track por petición
+  }
+  if (!grupos.length || grupos.length > MAX_GRUPOS_MDT) return 0;
+  let n = 0, hechos = 0;
+  await enParalelo(grupos, async g => {
+    const la = g.map(i => R.pts[i][0]), lo = g.map(i => R.pts[i][1]);
+    const cla = (Math.min(...la) + Math.max(...la)) / 2, clo = (Math.min(...lo) + Math.max(...lo)) / 2;
+    const r = Math.max(...g.map(i => dist(cla, clo, R.pts[i][0], R.pts[i][1]))) + 40;
+    try {
+      const m = await mdtCaja(cla, clo, r, Math.min(200, Math.ceil(2 * r / 10)));      // celdas de unos 10 m
+      for (const i of g) { const v = alturaEn(m, R.pts[i][0], R.pts[i][1]); if (v != null) { R.pts[i][3] = v; n++; } }
+    } catch (e) {}
+    progreso("Altitud del terreno (IGN)", ++hechos / grupos.length);
+  });
+  return n;
 }
 
 // ---------- lista de rutas
@@ -279,13 +329,14 @@ async function guardarRuta(id, R, estado, barra, boton) {
   boton.disabled = true; barra.hidden = false; barra.value = 0;
   try {
     const z = await descargarZonas(R.pts, (txt, f) => { estado.textContent = txt + "…"; barra.value = f * 90; });
+    await afinarTerreno(R, z, (txt, f) => { estado.textContent = txt + "…"; barra.value = 90; });
     let mapaTxt = "";
     if (!(await tieneMapaVenB(R.pts))) {
       const ts = teselasRuta(R.pts);
       await bajarTeselas(ts, f => { estado.textContent = `Mapa básico del IGN (${ts.length} imágenes)…`; barra.value = 90 + f * 10; }, CACHE_MAPA_RUTA + id);
       mapaTxt = " Mapa básico del IGN descargado (la ruta no está en VenB móvil).";
     }
-    const datos = { version: 1, nombre: R.nombre, pts: R.pts, venb: R.venb, salida: R.salida, uas: z.uas, nat: z.nat, consultado: z.consultado, fallos: z.fallos };
+    const datos = { version: 1, nombre: R.nombre, pts: R.pts, venb: R.venb, salida: R.salida, uas: z.uas, nat: z.nat, sect: z.sect, consultado: z.consultado, fallos: z.fallos };
     await (await caches.open(CACHE_RUTAS)).put(claveDatos(id), new Response(JSON.stringify(datos), { headers: { "Content-Type": "application/json" } }));
     const m = meta();
     m.rutas[id] = { nombre: R.nombre, km: R.pts[R.pts.length - 1][2], fecha: R.fecha, consultado: z.consultado,
@@ -399,7 +450,7 @@ async function abrirRuta(id, apilar = true) {
   Rt = await r.json(); rutaId = id; MODO = "ruta"; LG = null;
   const rm = meta().rutas[id] || {};
   Rt.fecha = rm.fecha || null;
-  UASZ = Rt.uas; Z = DFMotor.preparar_zonas(Rt.uas, Rt.nat);
+  UASZ = Rt.uas; Z = DFMotor.preparar_zonas(Rt.uas, Rt.nat, Rt.sect);
   paso = horasDePaso(Rt);
   if (apilar) history.pushState({ ruta: id }, "", "#" + encodeURIComponent(id));
   mostrarPantalla(Rt.nombre);
@@ -409,6 +460,24 @@ async function abrirRuta(id, apilar = true) {
   mapa.fitBounds(caja, { padding: [20, 20] });           // vista ya, antes de dibujar o de un «Estoy aquí» inmediato
   dibujar();
   setTimeout(() => { mapa.invalidateSize(); mapa.fitBounds(caja, { padding: [20, 20] }); }, 50);
+  if (!Rt.sect && navigator.onLine) completarRuta(id, Rt);
+}
+// rutas guardadas antes de la 1.12 (o con un fallo en esa parte): con cobertura, se completan solas
+async function completarRuta(id, R) {
+  const fallos = [], nada = () => {};
+  const sect = await sectoresYReferencias(R.uas, trozos(R.pts), FRANJA, fallos, nada);
+  if (!sect) return;
+  R.sect = sect; R.fallos = (R.fallos || []).filter(f => f !== "sectores de TMA");
+  await afinarTerreno(R, R, nada);
+  try {
+    const c = await caches.open(CACHE_RUTAS), m = meta(), { fecha: _, ...datos } = R;
+    if (m.rutas[id] && await c.match(claveDatos(id))) {
+      await c.put(claveDatos(id), new Response(JSON.stringify(datos), { headers: { "Content-Type": "application/json" } }));
+      m.rutas[id].fallos = R.fallos.length; guardarMeta(m);
+    }
+  } catch (e) {}
+  if (Rt !== R) return;                                  // ya se ha cerrado o se ha abierto otra
+  Z = DFMotor.preparar_zonas(R.uas, R.nat, R.sect); dibujar();
 }
 function datosRuta() {
   const km = Rt.pts[Rt.pts.length - 1][2], c = [0, 0, 0, 0];
@@ -468,13 +537,27 @@ function seleccionar(lat, lon, origen, prec, quieto) {
   const c = masCercano(lat, lon), p = Rt.pts[c.i], ter = p[3];
   const res = DFMotor.enPunto(Z, lon, lat, ter, Rt.fecha);
   const cerca = DFMotor.cerca(Z, lon, lat, CERCA_M, Rt.fecha);
-  pintarResultado(res, cerca, c, p, origen, prec);
+  pintarResultado(res, cerca, c, p, origen, prec, ter);
+  // con cobertura, la altitud real del punto exacto (no la del track), si el techo depende de ella
+  if (navigator.onLine && c.d <= LEJOS_M && dependeTerreno(lat, lon)) {
+    const m = marca, z = Z, f = Rt.fecha;
+    terrenoExacto(lat, lon).then(t => {
+      if (t == null || marca !== m || Z !== z || !Rt || Rt.fecha !== f || $("resultado").hidden) return;
+      pintarResultado(DFMotor.enPunto(Z, lon, lat, t, f), cerca, c, p, origen, prec, t, "MDT05 del IGN");
+    });
+  }
 }
+const dependeTerreno = (lat, lon) => Z.zonas.some(z => z.regla.clase === "amsl" && DFMotor.contiene(z.G, lon, lat))
+  || (Z.sectores || []).some(s => s.ref === "AMSL" && DFMotor.contiene(s.G, lon, lat));
+
 
 function veredicto(res) {
   const cat = DFMotor.categoria(res.techo), z = res.limita;
   let titulo, sub;
-  if (cat === 0 && z && z.regla.clase === "amsl") {
+  if (res.sinTerreno) {
+    titulo = "⚠️ No se puede saber si puedes volar aquí";
+    sub = `Falta la altitud del terreno y el techo de «${esc(z.nombre)}» depende de ella. Con cobertura, vuelve a tocar el punto.`;
+  } else if (cat === 0 && z && z.regla.clase === "amsl") {
     titulo = "🚫 No puedes volar aquí";
     sub = `Prohibido de hecho: el techo de «${esc(z.nombre)}» (${coma(z.regla.techo)} m sobre el nivel del mar) queda por debajo del terreno.`;
   } else if (cat === 0) {
@@ -510,7 +593,7 @@ function lineaZona(a, ter) {
   const z = a.z, r = z.regla;
   let s = `<li><b>${esc(z.nombre)}</b>${z.temporal ? " (temporal)" : ""}: ${esc(r.desc)}`;
   if (r.clase === "amsl" && ter != null) {
-    const m = r.techo - ter;
+    const m = DFMotor.valor(r, ter);
     s += ` Terreno ~${coma(ter)} m → ${m > 0 ? `margen <b>${coma(Math.min(m, 120))} m</b> sobre el suelo` : "<b>sin margen: prohibido de hecho</b>"}.`;
   }
   if (r.dias) s += ` Coordinación con ${r.dias} días hábiles de antelación.`;
@@ -524,7 +607,7 @@ function porDelante(i0) {
   for (let i = i0 + 1; i < P.length && P[i][2] - k0 <= DELANTE_KM; i++) {
     const r = RES[i];
     if (clave(r) !== clave(ant)) {
-      const t = r.techo <= 0 ? (r.neg ? "prohibido de hecho" : "prohibido sin coordinar") : `techo ${coma(r.techo)} m`;
+      const t = r.sinTerreno ? "sin altitud del terreno: no se puede calcular" : r.techo <= 0 ? (r.neg ? "prohibido de hecho" : "prohibido sin coordinar") : `techo ${coma(r.techo)} m`;
       const quien = r.limita ? ` · ${esc(r.limita.nombre)}` : r.cat === 3 ? " · categoría abierta" : "";
       const av = [r.letras.includes("N") && !ant.letras.includes("N") ? "entra en espacio natural" : "",
                   !r.letras.includes("N") && ant.letras.includes("N") ? "sale del espacio natural" : "",
@@ -554,13 +637,12 @@ function pintarFuera(c, p, origen, prec) {
     puntoLugar(sel.lat, sel.lon, origen === "gps" ? "gps" : "mapa", prec);
   };
 }
-function pintarResultado(res, cerca, c, p, origen, prec) {
+function pintarResultado(res, cerca, c, p, origen, prec, ter, fuente) {
   if (c.d > LEJOS_M) { pintarFuera(c, p, origen, prec); return; }
-  const ter = p[3];
   let s = veredicto(res);
   s += `<p class="dato">${origen === "gps" ? "📍 Tu posición" : origen === "track" ? "Punto del track más cercano" : "Punto elegido en el mapa"}${prec ? ` (±${coma(prec)} m)` : ""} · `
     + `km <b>${kmTxt(p[2])}</b> de la ruta${c.d > 30 ? ` (a ${coma(c.d)} m del track)` : ""}`
-    + (ter != null ? ` · terreno ~${coma(ter)} m` : "") + (paso ? ` · paso previsto ${hhmm(paso(p[2]))} h` : "") + "</p>";
+    + (ter != null ? ` · terreno ~${coma(ter)} m${fuente ? ` (${fuente})` : ""}` : "") + (paso ? ` · paso previsto ${hhmm(paso(p[2]))} h` : "") + "</p>";
   if (res.sinTerreno) s += `<p class="aviso">La ruta no tiene altitudes: las zonas con techo sobre el nivel del mar no se han podido calcular.</p>`;
   s += bloquesComunes(res, cerca, ter, Rt.fecha);
   s += `<h4>Por delante en la ruta</h4>${porDelante(c.i)}`;
@@ -577,6 +659,9 @@ function bloquesComunes(res, cerca, ter, fechaV) {
   res.avisos.foto = unica(res.avisos.foto, z => z.nombre); res.avisos.aeromodelismo = unica(res.avisos.aeromodelismo, z => z.nombre);
   cerca = unica(cerca, x => (x.natural ? "n|" : "z|") + x.z.nombre);       // ya van de la más cercana a la más lejana
   if (lim.length) s += `<h4>Zonas en este punto</h4><ul>${lim.map(a => lineaZona(a, ter)).join("")}</ul>`;
+  if (!Z.sectores && lim.some(a => a.z.regla.generico)) s += `<p class="aviso">El límite de 60 m puede no aplicarse aquí: faltan los sectores del TMA. Con cobertura, ${MODO === "lugar" ? "vuelve a tocar el punto dentro de unos minutos" : "pulsa «↻ Zonas»"}.</p>`;
+  const enc = unica(res.encima, x => x.z.nombre);
+  if (enc.length) s += `<p class="dato">Por encima, sin limitarte: ${enc.map(x => `<b>${esc(x.z.nombre)}</b> empieza a unos ${coma(Math.floor(x.base / 10) * 10)} m sobre el suelo`).join("; ")}.</p>`;
   const av = [];
   res.avisos.naturales.forEach(n => av.push(`<li><b>${esc(n.tipo)} «${esc(n.nombre)}»</b>: no prohíbe el vuelo según la normativa aeronáutica, pero puede haber normativa medioambiental (época de cría, plan de gestión).${n.contacto ? `<div class="contacto">Gestor: ${n.enlace ? `<a href="${esc(n.enlace)}" target="_blank" rel="noopener">${esc(n.contacto)}</a>` : esc(n.contacto)}</div>` : ""}</li>`));
   res.avisos.foto.forEach(z => av.push(`<li><b>${esc(z.nombre)}</b>: ${esc(z.regla.desc)} <span class="contacto">cecaf@ea.mde.es</span></li>`));
@@ -584,7 +669,7 @@ function bloquesComunes(res, cerca, ter, fechaV) {
   const lim5 = fechaV ? masDias(fechaV, -5) : null, vencido = lim5 && hoyISO() > lim5;
   av.push(`<li><b>Zonas urbanas: no se comprueban.</b> Si vuelas sobre o junto a un núcleo urbano, un parque o una zona industrial, comunícalo al <a href="${URL_INTERIOR}" target="_blank" rel="noopener">Ministerio del Interior</a> con 5 días naturales de antelación${lim5 ? ` (último día: ${fecha(lim5)}${vencido ? ", <b>plazo vencido: no vueles sobre zona urbana</b>" : ""})` : ""}.</li>`);
   s += `<h4>Avisos</h4><ul>${av.join("")}</ul>`;
-  if (cerca.length) s += `<h4>A menos de ${coma(CERCA_M / 1000)} km</h4><ul>${cerca.slice(0, 8).map(x => `<li>${x.natural ? `${esc(x.z.tipo)} «${esc(x.z.nombre)}»` : `<b>${esc(x.z.nombre)}</b>`} a ${coma(x.d)} m${x.natural ? "" : `: ${esc(x.z.regla.desc)}`}</li>`).join("")}</ul>`;
+  if (cerca.length) s += `<h4>A menos de ${coma(CERCA_M / 1000)} km</h4><ul>${cerca.slice(0, 8).map(x => `<li>${x.natural ? `${esc(x.z.tipo)} «${esc(x.z.nombre)}»` : `<b>${esc(x.z.nombre)}</b>`} a ${coma(x.d)} m${x.natural ? "" : `: ${x.z.regla.espacio && x.z.regla.lower >= DFMotor.TECHO_ABIERTA ? "espacio aéreo controlado que no empieza en el suelo; toca allí para saber si te limita" : esc(x.z.regla.desc)}`}</li>`).join("")}</ul>`;
   return s;
 }
 
@@ -750,13 +835,23 @@ function zonasLugar() {
   const vistos = new Set(), uas = [], nat = [];
   const k = (x, l) => l + (x.k || JSON.stringify(x.props || x.nombre).slice(0, 2000));
   for (const a of LG.areas) {
-    for (const z of a.uas) if (!vistos.has(k(z, "u"))) { vistos.add(k(z, "u")); uas.push(z); }
+    for (const z of a.uas) {
+      const ya = uas.find(u => k(u, "u") === k(z, "u"));
+      if (!ya) uas.push(z);
+      else if (ya.props._ref_est == null && z.props._ref_est != null) ya.props._ref_est = z.props._ref_est;
+    }
     for (const n of a.nat) if (!vistos.has(k(n, "n"))) { vistos.add(k(n, "n")); nat.push(n); }
   }
-  UASZ = uas; Z = DFMotor.preparar_zonas(uas, nat);
+  const sect = LG.areas.flatMap(a => a.sect || []);      // un sector repetido en dos áreas no cambia el resultado
+  UASZ = uas; Z = DFMotor.preparar_zonas(uas, nat, LG.areas.some(a => a.sect) ? sect : null);
 }
 // área que cubre el punto con margen para las zonas cercanas
-const areaDe = (lat, lon) => LG.areas.find(a => dist(lat, lon, a.lat, a.lon) <= a.r - CERCA_M) || null;
+// (con cobertura, las guardadas antes de la 1.12, sin los sectores de los TMA, se vuelven a descargar)
+const areaDe = (lat, lon) => {
+  const as = LG.areas.filter(a => dist(lat, lon, a.lat, a.lon) <= a.r - CERCA_M);
+  const reciente = a => Date.now() - Date.parse(a.consultado) < 600e3;         // acaba de fallar: no insistir en cada toque
+  return as.find(a => a.sect) || (navigator.onLine ? as.find(reciente) : as[0]) || null;
+};
 function progresoLugar(t, f) {
   $("resultado-cuerpo").innerHTML = `<p class="dato">${esc(t)}</p><progress max="1" value="${f}" style="width:100%"></progress>`;
   $("resultado").hidden = false;
@@ -770,7 +865,8 @@ async function nuevaArea(lat, lon) {
   const teselas = teselasDe(lat, lon);
   await bajarTeselas(teselas, f => progresoLugar(`Mapa básico (IGN): ${teselas.length} imágenes…`, 0.65 + f * 0.35));
   const a = { id: Date.now().toString(36), lat, lon, r: RADIO_LUGAR, t: Date.now(), consultado: z.consultado, fallos: z.fallos,
-              uas: z.uas, nat: z.nat, mdt, teselas };
+              uas: z.uas, nat: z.nat, sect: z.sect, mdt, teselas };
+  if (a.sect) LG.areas = LG.areas.filter(b => b.sect || dist(lat, lon, b.lat, b.lon) > b.r - CERCA_M);   // la nueva sustituye a la antigua
   LG.areas.push(a);
   await podar();
   await guardarLugar();

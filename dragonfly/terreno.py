@@ -58,6 +58,15 @@ def _mdt05(lat, lon, aviso):
     return sal
 
 
+def punto(lat, lon):
+    """Altitud del MDT05 en un punto (m), o None."""
+    try:
+        v = float(_mdt05(np.array([lat]), np.array([lon]), lambda *a: None)[0])
+        return None if math.isnan(v) else v
+    except Exception:
+        return None
+
+
 def _open_meteo(lat, lon):
     sal = []
     for k in range(0, len(lat), 100):

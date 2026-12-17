@@ -41,7 +41,8 @@ Al terminar se abre la página del informe:
 
 - **Resumen**: kilómetros en los que puedes volar hasta 120 m, con techo menor y prohibidos o con coordinación; tramos **prohibidos de hecho**; zona urbana con la fecha límite de comunicación; espacios naturales; vuelo fotográfico.
 - **Mapa** y **perfil**. En el perfil, sobre el terreno (gris), la franja de color llega a la altitud máxima permitida en cada punto.
-- **Tramos**: para cada tramo, el terreno, el techo sobre el suelo, la situación, la zona que lo limita y los avisos (U urbano, N espacio natural, F foto CECAF, A aeromodelismo).
+- **Tramos**: para cada tramo, el terreno, el techo sobre el suelo, la situación y la zona que lo limita.
+- **Avisos por tramos**: en una tabla aparte, los km con zona urbana, espacio natural, vuelo fotográfico (CECAF) o aeromodelismo. No cambian el techo.
 - Botones: **Ver el PDF** (en el navegador), **Abrir en el escritorio** (con el visor de PDF), **Abrir la carpeta** y **Volver**.
 
 El PDF añade la ficha de cada zona que cruza la ruta: la regla aplicada, el cálculo del techo, los contactos para coordinar y el texto de ENAIRE.
@@ -54,23 +55,26 @@ El track se remuestrea cada 25 m. En cada punto se toman todas las zonas que lo 
 
 ### 4.1. Zonas aeronáuticas (ENAIRE)
 
-1. Si el texto de la zona dice «altura máxima de N m» (TMA, ATZ, CTR), el techo es N m sobre el suelo.
-2. Si la zona empieza a una altura (`lower` > 0) y el texto da el punto de referencia del aeródromo (X m, o en pies, que se pasan a metros), el techo absoluto es X + lower (m sobre el nivel del mar). El margen es ese techo menos el terreno; si es 0 o menos, el vuelo está **prohibido de hecho**.
+1. Si el texto de la zona dice «altura máxima de N m» (ATZ, CTR, FIZ, TMA, CTA), el techo es N m sobre el suelo, siempre que la zona empiece a menos de 120 m sobre él (ver más abajo).
+2. Si la zona empieza a una altura (`lower` > 0) y el texto da el punto de referencia del aeródromo (X m, o en pies, que se pasan a metros), el techo absoluto es X + lower (m sobre el nivel del mar). El margen es ese techo menos el terreno; si es 0 o menos, el vuelo está **prohibido de hecho**. Algunos aeródromos y helipuertos no tienen publicada su altitud: se estima con la del terreno en el centro de la zona (error habitual, menos de 10 m), el informe lo indica y nunca se da más altura que `lower` sobre el suelo.
 3. Si la zona empieza a una altura sin referencia, el techo es esa altura sobre el suelo (o sobre el nivel del mar si es AMSL).
 4. Si la zona empieza en el suelo (`lower` = 0), está **prohibido salvo coordinación o permiso**.
 
-Las zonas de vuelo fotográfico (CECAF) y de aeromodelismo son avisos, no techos. Una zona cuyo límite superior (AMSL) queda bajo el terreno no se aplica. Tampoco una zona cuyo límite inferior (AMSL) queda a 120 m o más sobre el terreno, porque el dron no llega a ella: por ejemplo, la TMA de Sevilla (desde FL145) o la CTA de Granada (desde 7500 ft) sobre el sur de Jaén, aunque su texto diga «altura máxima de 60 m».
+Las zonas de vuelo fotográfico (CECAF) y de aeromodelismo son avisos, no techos. Una zona cuyo límite superior (AMSL) queda bajo el terreno no se aplica. 
+
+Tampoco se aplica un espacio aéreo controlado que empieza a 120 m o más sobre el suelo, porque el dron no llega a él, aunque su texto diga «altura máxima de 60 m»: la zona es el volumen de ese espacio aéreo (RD 517/2024, art. 42.1). En los TMA divididos en sectores (Madrid, Valencia, Galicia…) se usa el límite inferior del sector de cada punto. Por ejemplo, en Orgaz (Toledo) el TMA de Madrid empieza a 6500 ft (1981 m), unos 1130 m sobre el suelo, y se puede volar hasta 120 m; en el centro de Madrid limitan el CTR y los aeródromos. El informe lista estas zonas en «Zonas que empiezan por encima de 120 m». Si no se pueden consultar los sectores, se aplican los 60 m y se avisa.
 
 ### 4.2. Avisos
 
 - **Espacios naturales y ZEPA** (datos no AIP): no prohíben el vuelo, pero puede haber normativa medioambiental. El informe da el gestor.
-- **Zona urbana**: núcleos, polígonos y parques de OpenStreetMap a menos de 50 m del track. Hay que comunicar el vuelo al Ministerio del Interior con **5 días naturales** de antelación. El informe da el último día y avisa si el plazo ya ha vencido. Si la consulta falla, el informe dice que no se han podido comprobar las zonas urbanas.
+- **Zona urbana**: núcleos, polígonos y parques de OpenStreetMap a menos de 50 m del track. Hay que comunicar el vuelo al Ministerio del Interior con **5 días naturales** de antelación. El informe da el último día y avisa si el plazo ya ha vencido. Si la consulta falla, el informe dice en qué km no se han podido comprobar las zonas urbanas.
 
 ## 5. Fuentes
 
 - Zonas UAS de ENAIRE (infraestructuras, aeronáuticas y entorno urbano).
+- Sectores de los TMA y CTA de ENAIRE, con su límite inferior.
 - Espacios naturales y ZEPA de ENAIRE (datos no AIP).
-- Zonas urbanas: OpenStreetMap (Overpass).
+- Zonas urbanas: OpenStreetMap (Overpass). Si en los ajustes de VenB hay un servidor propio, se usa solo ese; si no responde, el informe avisa.
 - Terreno: MDT05 del IGN. Si la ruta pide demasiadas teselas o no hay dato, se usa la altitud del GPX.
 - Mapa de fondo: IGN Base.
 
@@ -92,7 +96,7 @@ Una aplicación para el móvil que dice, en plena ruta y sin cobertura, si puede
 4. **La fecha del vuelo** se cambia arriba, sin conexión: las zonas temporales se recalculan.
 5. **↻ Zonas** (en las rutas) vuelve a descargarlas con cobertura. Conviene hacerlo la víspera.
 
-Cómo calcula: las mismas reglas que DragonFly de escritorio (apartado 4), sin las zonas urbanas, que no comprueba (solo avisa). La altitud del terreno es la del track: la del MDT05 en los archivos de VenB, la del GPX en otro caso; fuera del track, la del punto más cercano. Por eso los km de cada situación pueden diferir un poco de los del informe, que usa el MDT05 en todos los casos.
+Cómo calcula: las mismas reglas que DragonFly de escritorio (apartado 4), sin las zonas urbanas, que no comprueba (solo avisa). La altitud del terreno es la del track: la del MDT05 en los archivos de VenB; en un GPX, la suya, salvo donde el techo depende del terreno (aeródromos y TMA), que al añadir la ruta se cambia por la del MDT05. Al consultar un punto con cobertura se usa la del MDT05 en ese punto exacto; sin cobertura y fuera del track, la del punto más cercano. Si falta la altitud y el techo depende de ella, la app dice que no se puede saber.
 
 En las rutas, el mapa de fondo es el que **VenB móvil** guardó con esa ruta. Si la ruta no está en VenB móvil, al añadirla DragonFly móvil descarga un mapa básico del IGN en una franja estrecha a lo largo del track (unos 2 MB cada 100 km), que se borra con la ruta. Las rutas añadidas antes de la 1.06 lo descargan al pulsar **↻ Zonas**. Si una zona no está guardada en VenB móvil (o no la tienes en VenB móvil), se ve el track sobre el **mapa base** y el aviso «Esa zona no se ha descargado en local en la aplicación de navegación de rutas». El mapa base va con la app (unos 270 KB) y está siempre debajo del fondo: la silueta de España y sus vecinos, los límites de provincia, los ríos grandes, las autovías y las poblaciones de más de 3000 habitantes, más cuanto más se amplía (Natural Earth, dominio público; poblaciones de GeoNames, CC BY 4.0). De cerca es aproximado (unos 150 m): sirve para orientarse. Tu posición no sale del móvil.
 
@@ -104,5 +108,5 @@ DragonFly, sus manuales y su icono se distribuyen bajo la licencia **Creative Co
 
 - **Aviso «DragonFly no puede arrancar»**: otro programa está usando el puerto 8868. Ciérralo y vuelve a abrir DragonFly.
 - **La página no se abre**: espera unos segundos y recarga. Mira `DragonFly-datos/dragonfly.log`.
-- **«No se han podido comprobar las zonas urbanas»**: los servidores de OpenStreetMap estaban saturados. Repite el análisis más tarde; lo ya descargado queda en la caché 30 días. Solo se buscan las zonas cuyo borde pasa a menos de 80 m del track: una que contuviera la ruta entera, sin que el track la cruce, no saldría.
+- **«No se han podido comprobar las zonas urbanas»**: los servidores de OpenStreetMap estaban saturados o han rechazado la conexión. Repite el análisis más tarde; lo ya descargado queda en la caché 30 días. Solo se buscan las zonas cuyo borde pasa a menos de 80 m del track: una que contuviera la ruta entera, sin que el track la cruce, no saldría.
 - **No sale una ruta de VenB**: la ruta tiene que tener un GPX en su carpeta `entrada/` del planificador.

@@ -60,18 +60,21 @@ def analizar(gpx, nombre, fecha=None, aviso=print):
     ter, fuente_ter = terreno.altitudes(lat, lon, ele, aviso)
     aviso("Zonas UAS de ENAIRE…")
     uas, urbano_enaire = zonas.zonas_uas(lat, lon, aviso)
+    secs = zonas.sectores(lat, lon, aviso)
+    zonas.estimar_referencias(uas, terreno.punto, aviso)
     aviso("Espacios naturales (datos no AIP)…")
     enp = zonas.espacios_naturales(lat, lon, aviso)
     aviso("Zonas urbanas…")
     try:
-        urb, err_urb = urbano.zonas(lat, lon, aviso), None
+        urb, err_urb, sin_urb = urbano.zonas(lat, lon, aviso)
+        sin_urb = [(round(float(km[a]), 1), round(float(km[b]), 1)) for a, b in sin_urb]
     except Exception as ex:
-        urb, err_urb = [], str(ex)
+        urb, err_urb, sin_urb = [], str(ex), [(0.0, round(float(km[-1]), 1))]
         aviso(f"  aviso: {ex}")
 
     techo = np.full(n, TECHO_ABIERTA)
     limita = np.full(n, -1)
-    lista = []
+    lista, encima, sin_sector = [], {}, False
     for g, p, capa in uas:
         if not zonas.vigente(p, fecha):
             continue
@@ -81,8 +84,12 @@ def analizar(gpx, nombre, fecha=None, aviso=print):
             continue
         if r["upper"] is not None and (r["upper_ref"] or "").upper() == "AMSL":
             m &= ~(r["upper"] < ter)              # la zona queda por debajo del terreno: no aplica
-        if r.get("lower") and r["lower"] > 0 and not r.get("ref") and (r["lower_ref"] or "").upper() == "AMSL":
-            m &= ~(r["lower"] - ter >= TECHO_ABIERTA)   # empieza más arriba de lo que sube el dron (zonas.por_encima)
+        alto = m & (zonas.base_suelo(r, ter, lat, lon, secs) >= TECHO_ABIERTA)   # empieza más arriba de lo que sube el dron
+        if alto.any() and r.get("espacio"):
+            nz = zonas.nombre(p, r)
+            encima[nz] = encima.get(nz, np.zeros(n, bool)) | alto
+        m &= ~alto
+        sin_sector |= bool(r.get("generico") and secs is None and m.any())
         if not m.any():
             continue
         nom_z = zonas.nombre(p, r)
@@ -95,7 +102,7 @@ def analizar(gpx, nombre, fecha=None, aviso=print):
             igual["tramos"] = runs(mm, km)
             igual["ter_min"], igual["ter_max"] = float(np.nanmin(ter[mm])), float(np.nanmax(ter[mm]))
             if r["clase"] == "amsl":
-                v = r["techo"] - ter
+                v = zonas.valor(r, ter)
                 igual["margen_min"], igual["margen_max"] = float(np.nanmin(v[mm])), float(np.nanmax(v[mm]))
             li = lista.index(igual)
         z = {"n": len(lista) + 1, "nombre": nom_z, "_clave": clave,
@@ -105,17 +112,13 @@ def analizar(gpx, nombre, fecha=None, aviso=print):
              "temporal": bool(p.get("startDateTime") or p.get("endDateTime"))}
         if igual:
             if r["clase"] in ("coordinar", "agl", "amsl"):
-                v = np.zeros(n) if r["clase"] == "coordinar" else np.full(n, r["techo"]) if r["clase"] == "agl" else r["techo"] - ter
+                v = zonas.valor(r, ter)
                 upd = m & (v < techo)
                 techo[upd], limita[upd] = v[upd], li
             continue
         if r["clase"] in ("coordinar", "agl", "amsl"):
-            if r["clase"] == "coordinar":
-                v = np.zeros(n)
-            elif r["clase"] == "agl":
-                v = np.full(n, r["techo"])
-            else:
-                v = r["techo"] - ter
+            v = zonas.valor(r, ter)
+            if r["clase"] == "amsl":
                 z["margen_min"], z["margen_max"] = float(np.nanmin(v[m])), float(np.nanmax(v[m]))
             upd = m & (v < techo)
             techo[upd], limita[upd] = v[upd], len(lista)
@@ -148,9 +151,6 @@ def analizar(gpx, nombre, fecha=None, aviso=print):
             x = next(x for x in naturales if x["nombre"] == info["nombre"] and x["tipo"] == info["tipo"])
             x["_mask"] |= m
             x["tramos"] = runs(x["_mask"], km, 6)
-    nat_m = np.zeros(n, bool)
-    for x in naturales:
-        nat_m |= x["_mask"]
 
     def cerrar(mk):
         mk = mk.copy()
@@ -159,14 +159,12 @@ def analizar(gpx, nombre, fecha=None, aviso=print):
             if 1 < b - a <= 7:
                 mk[a:b] = True
         return mk
-    urb_m, nat_m, foto, aerom = cerrar(urb_m), cerrar(nat_m), cerrar(foto), cerrar(aerom)
+    urb_m, foto, aerom = cerrar(urb_m), cerrar(foto), cerrar(aerom)
 
-    # tramos homogéneos
-    def letras(i):
-        return "".join(c for c, v in (("U", urb_m[i]), ("N", nat_m[i]), ("F", foto[i]), ("A", aerom[i])) if v)
+    # tramos homogéneos: solo por el techo y la zona que lo pone (los avisos van en su propia tabla)
     tramos, ini = [], 0
     for i in range(1, n + 1):
-        if i == n or limita[i] != limita[ini] or letras(i) != letras(ini):
+        if i == n or limita[i] != limita[ini]:
             tramos.append((ini, i - 1))
             ini = i
     fus = []
@@ -189,18 +187,16 @@ def analizar(gpx, nombre, fecha=None, aviso=print):
             estado = "limitado"
         else:
             estado = "120 m"
-        av = sorted(set("".join(letras(i) for i in range(a, b + 1))), key="UNFA".index)
         filas.append({"km_ini": round(float(km[a]), 1), "km_fin": round(float(km[b]), 1),
                       "ter_min": float(np.nanmin(ter[s])), "ter_max": float(np.nanmax(ter[s])),
                       "techo_min": tmin, "techo_max": tmax, "estado": estado,
                       "zona": f"{z['n']}. {z['nombre']}" if z else "Categoría abierta",
-                      "techo_abs": z["regla"].get("techo") if z and z["regla"]["clase"] == "amsl" else None,
-                      "avisos": "".join(av)})
+                      "techo_abs": z["regla"].get("techo") if z and z["regla"]["clase"] == "amsl" else None})
 
     unidas = []
-    for f in filas:                        # filas seguidas con la misma zona, situación y avisos: una sola
+    for f in filas:                        # filas seguidas con la misma zona y situación: una sola
         u = unidas[-1] if unidas else None
-        if u and u["zona"] == f["zona"] and u["estado"] == f["estado"] and u["avisos"] == f["avisos"] \
+        if u and u["zona"] == f["zona"] and u["estado"] == f["estado"] \
                 and f["km_ini"] - u["km_fin"] <= 0.15:
             u.update(km_fin=f["km_fin"], ter_min=min(u["ter_min"], f["ter_min"]), ter_max=max(u["ter_max"], f["ter_max"]),
                      techo_min=min(u["techo_min"], f["techo_min"]), techo_max=max(u["techo_max"], f["techo_max"]))
@@ -219,9 +215,17 @@ def analizar(gpx, nombre, fecha=None, aviso=print):
            "de_hecho": runs(neg, km), "tramos": filas,
            "zonas": [{k: v for k, v in z.items() if not k.startswith("_")} for z in lista],
            "naturales": [{k: v for k, v in x.items() if not k.startswith("_")} for x in naturales],
-           "urbano": runs(urb_m, km, 6), "urbano_error": err_urb,
+           "encima": [{"nombre": k, "tramos": runs(v, km)} for k, v in encima.items()], "sin_sector": sin_sector,
+           "urbano": runs(urb_m, km, 6), "urbano_error": err_urb, "urbano_sin": sin_urb,
            "urbano_texto": zonas.texto((urbano_enaire or {}).get("description") or ""),
            "foto": runs(foto, km, 6), "aeromodelismo": runs(aerom, km, 6), "url_interior": URL_INTERIOR}
+    # avisos de la tabla aparte: (aviso, tramos)
+    res["avisos"] = [(t, v) for t, v in (
+        ("Zona urbana: comunicación previa al Ministerio del Interior", res["urbano"]),
+        ("Zona urbana sin comprobar: revísala en ENAIRE Drones", res["urbano_sin"]),
+        *((f"{x['tipo']} «{x['nombre']}»: posible normativa medioambiental", x["tramos"]) for x in naturales),
+        ("Vuelo fotográfico restringido (CECAF)", res["foto"]),
+        ("Aeromodelismo", res["aeromodelismo"])) if v]
     if fecha:
         lim = fecha - timedelta(days=5)
         res["comunicar_antes"] = lim.isoformat()
@@ -233,6 +237,6 @@ def analizar(gpx, nombre, fecha=None, aviso=print):
     aviso("Mapa, perfil y documento PDF…")
     import informe
     informe.generar(res, carpeta, {"lat": lat, "lon": lon, "km": km, "ter": ter, "techo": techo,
-                                   "zonas": lista, "naturales": naturales, "urbano": urb})
+                                   "zonas": lista, "naturales": naturales, "urbano": urb, "sectores": secs})
     aviso(f"Hecho: {carpeta}")
     return carpeta

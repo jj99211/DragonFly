@@ -224,8 +224,11 @@ def _pdf(res, carpeta, prop_mapa):
             t = (f"<b>Zona urbana</b> en km {fkm(res['urbano'])}: comunica el vuelo al Ministerio del Interior con 5 días "
                  "naturales de antelación (indica la fecha del vuelo para calcular el plazo).")
         li.append(t)
-    elif res.get("urbano_error"):
-        li.append(f"No se han podido comprobar las zonas urbanas ({E(res['urbano_error'])}): revísalas en ENAIRE Drones.")
+    if res.get("urbano_sin"):
+        li.append(f"<b>No se han podido comprobar las zonas urbanas</b> en km {fkm(res['urbano_sin'])} "
+                  f"({E(res['urbano_error'] or 'sin respuesta')}): revísalas en ENAIRE Drones o repite el análisis más tarde.")
+    if res.get("sin_sector"):
+        li.append("No se han podido consultar los sectores de los TMA: se ha aplicado su límite de 60 m en todo su ámbito.")
     for x in res["naturales"]:
         li.append(f"<b>{E(x['tipo'])} «{E(x['nombre'])}»</b> en km {fkm(x['tramos'])}: sin datos AIP, no prohíbe el "
                   "vuelo, pero <b>puede haber normativa medioambiental</b>. Consulta al gestor.")
@@ -242,22 +245,28 @@ def _pdf(res, carpeta, prop_mapa):
            Img(str(carpeta / "perfil.png"), width=ancho, height=ancho * 2.9 / 7.1),
            Paragraph("Tramos", st["h"])]
     filas = [[Paragraph(f"<b>{t}</b>", st["c"]) for t in
-              ("Km", "Terreno (m)", "Techo sobre el suelo", "Situación", "Zona que limita", "Avisos")]]
+              ("Km", "Terreno (m)", "Techo sobre el suelo", "Situación", "Zona que limita")]]
     for t in res["tramos"]:
         tec = f"{t['techo_min']:.0f} m" if abs(t["techo_max"] - t["techo_min"]) < 1 else \
             f"{t['techo_min']:.0f}–{t['techo_max']:.0f} m"
         sit = t["estado"] + (f" (techo {t['techo_abs']:.0f} m s.n.m.)" if t["techo_abs"] else "")
         filas.append([Paragraph(f"{t['km_ini']:.1f}–{t['km_fin']:.1f}".replace(".", ","), st["c"]),
                       Paragraph(f"{t['ter_min']:.0f}–{t['ter_max']:.0f}", st["c"]), Paragraph(tec, st["c"]),
-                      Paragraph(E(sit), st["c"]), Paragraph(E(t["zona"]), st["c"]), Paragraph(t["avisos"], st["c"])])
-    tb = Table(filas, colWidths=[2.1 * cm, 2.0 * cm, 2.4 * cm, 4.0 * cm, 5.3 * cm, 1.5 * cm], repeatRows=1)
-    tb.setStyle(TableStyle([("LINEBELOW", (0, 0), (-1, 0), 0.8, colors.black),
+                      Paragraph(E(sit), st["c"]), Paragraph(E(t["zona"]), st["c"])])
+    tb = Table(filas, colWidths=[2.1 * cm, 2.0 * cm, 2.4 * cm, 4.6 * cm, 6.2 * cm], repeatRows=1)
+    sobrio = TableStyle([("LINEBELOW", (0, 0), (-1, 0), 0.8, colors.black),
                             ("LINEBELOW", (0, 1), (-1, -1), 0.25, colors.HexColor("#999999")),
                             ("VALIGN", (0, 0), (-1, -1), "TOP"), ("TOPPADDING", (0, 0), (-1, -1), 1.5),
-                            ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)]))
-    hz += [tb, Paragraph("Avisos: U = zona urbana (comunicación previa), N = espacio natural (posible normativa "
-                         "medioambiental), F = vuelo fotográfico restringido, A = aeromodelismo. Techo: máximo 120 m sobre "
-                         "el suelo en categoría abierta.", st["pq"])]
+                            ("BOTTOMPADDING", (0, 0), (-1, -1), 1.5)])
+    tb.setStyle(sobrio)
+    hz += [tb, Paragraph("Techo: máximo 120 m sobre el suelo en categoría abierta.", st["pq"])]
+    if res["avisos"]:
+        ta = Table([[Paragraph(f"<b>{t}</b>", st["c"]) for t in ("Aviso", "Km")]] +
+                   [[Paragraph(E(t), st["c"]), Paragraph(fkm(v), st["c"])] for t, v in res["avisos"]],
+                   colWidths=[6.6 * cm, 10.7 * cm], repeatRows=1)
+        ta.setStyle(sobrio)
+        hz += [Paragraph("Avisos por tramos", st["h"]), ta,
+               Paragraph("No cambian el techo: son comprobaciones o permisos aparte.", st["pq"])]
 
     hz += [PageBreak(), Paragraph("Zonas que cruza la ruta", st["h"])]
     for z in res["zonas"]:
@@ -268,7 +277,8 @@ def _pdf(res, carpeta, prop_mapa):
              Paragraph(f"<b>Regla:</b> {E(r['desc'])}", st["p"])]
         if r["clase"] == "amsl":
             lo, hi = z["margen_min"], z["margen_max"]
-            calc = (f"<b>Cálculo:</b> {r['ref']:.0f} m + {r['lower']:.0f} m = <b>{r['techo']:.0f} m s.n.m.</b> "
+            calc = (f"<b>Cálculo:</b> {r['ref']:.0f} m{' (estimada)' if r.get('ref_est') else ''} + {r['lower']:.0f} m = "
+                    f"<b>{r['techo']:.0f} m s.n.m.</b> "
                     f"Menos el terreno ({z['ter_min']:.0f}–{z['ter_max']:.0f} m): ")
             if hi <= 0:
                 calc += "<b>prohibido de hecho en toda la zona</b> (el techo queda bajo el suelo)."
@@ -285,6 +295,13 @@ def _pdf(res, carpeta, prop_mapa):
                                (f" · al menos {r['dias']} días hábiles antes" if r.get("dias") else ""), st["p"]))
         b.append(Paragraph("ENAIRE: " + E(r["texto"]).replace("\n", " "), st["pq"]))
         hz.append(KeepTogether(b))
+    if res["encima"]:
+        hz.append(KeepTogether([
+            Paragraph("Zonas que empiezan por encima de 120 m", st["h3"]),
+            Paragraph("No limitan el vuelo: en estos km su límite inferior queda a 120 m o más sobre el suelo, aunque su "
+                      "texto en ENAIRE hable de «altura máxima de 60 m» (RD 517/2024, art. 42.1: la zona es el volumen de "
+                      "espacio aéreo controlado). " + " · ".join(f"<b>{E(x['nombre'])}:</b> km {fkm(x['tramos'])}"
+                                                                for x in res["encima"]) + ".", st["p"])]))
     if res["naturales"] or res["urbano"]:
         hz.append(Paragraph("Avisos (datos no AIP)", st["h"]))
     for x in res["naturales"]:

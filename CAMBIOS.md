@@ -1,5 +1,14 @@
 # Cambios de DragonFly
 
+## 1.12 (17/12/2026)
+
+- **TMA y CTA: se usa su límite inferior real.** Antes, en todo el ámbito de un TMA salían 60 m, porque ENAIRE lo dice en su texto y solo da un límite genérico. La zona es el volumen de espacio aéreo controlado (RD 517/2024, art. 42.1), así que por debajo de su base no limita. Ahora se consulta el sector de cada punto (capa de sectores de ENAIRE, la misma información que el AIP, ENR 2.1): si empieza a 120 m o más sobre el suelo, no se aplica. Ejemplo: en Orgaz (sur de Toledo) el TMA de Madrid empieza a 6500 ft (1981 m), unos 1130 m sobre el suelo, y el techo pasa de 60 a 120 m. Los CTR, ATZ y FIZ, que empiezan en el suelo, siguen en 60 m. Si no se pueden consultar los sectores, se mantienen los 60 m y se avisa.
+- **Aeródromos y helipuertos sin altitud publicada** (136 en España; el texto de ENAIRE trae «punto de referencia ()»): antes se daban 45 o 90 m sobre el suelo aunque el terreno estuviera más alto que el aeródromo. Ahora su altitud se estima con el terreno en el centro de la zona y se resta la del punto, como en los demás. Nunca da más altura que antes.
+- **DragonFly móvil: altitud real del terreno.** En las zonas cuyo techo depende del terreno, la altitud del GPX se sustituye por la del MDT05 del IGN al añadir la ruta, y al consultar un punto con cobertura se usa la de ese punto exacto. Si falta la altitud, ya no sale «120 m» en verde: dice que no se puede saber.
+- DragonFly móvil: las rutas y zonas guardadas con versiones anteriores se completan solas al abrirlas con cobertura. Los TMA que pasan por encima sin limitar se indican con la altura a la que empiezan.
+- **Zonas urbanas: los errores de OpenStreetMap ya no pasan por «sin zonas urbanas».** Se detectan los errores que llegan como respuesta correcta (veto, tiempo agotado), no se guardan en la caché, se prueba otro servidor y el informe dice en qué km no se han podido comprobar. Una respuesta vacía se confirma con otro servidor. Tras un 429 se espera 60 s como mínimo, y tras otros errores, cada vez más. Si en los ajustes de VenB hay un servidor de OpenStreetMap propio, se usa solo ese: los públicos no se consultan.
+- **Informe: los avisos van en una tabla aparte**, así la de tramos solo se corta cuando cambia el techo o la zona que lo pone.
+
 ## 1.11 (15/12/2026)
 
 - **DragonFly móvil: botón 📲 Instalar** en la portada, siempre visible mientras no esté instalada. Si el navegador permite instalarla (Chrome), lo hace al pulsarlo; si no (iPhone, Firefox, Samsung, Vivaldi y otros, o si se ha abierto dentro de WhatsApp, Gmail…), explica los pasos para ese navegador. Es `instalar.js`, el mismo que usa HeyOdin.

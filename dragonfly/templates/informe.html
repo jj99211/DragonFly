@@ -15,18 +15,23 @@ Terreno {{ '%.0f'|format(r.ter_min) }}–{{ '%.0f'|format(r.ter_max) }} m ({{ r.
 {% if r.de_hecho %}<li class="aviso">Prohibido de hecho (techo bajo el terreno): km {{ fkm(r.de_hecho) }}.</li>{% endif %}
 {% if r.urbano %}<li><b>Zona urbana</b> en km {{ fkm(r.urbano) }}{% if r.comunicar_antes %}: comunica al Ministerio del Interior como tarde el
 <b>{{ fdate(r.comunicar_antes) }}</b>{% if r.plazo_vencido %} <span class="aviso">(plazo vencido: no vueles ahí)</span>{% endif %}{% endif %}.</li>{% endif %}
-{% if r.urbano_error %}<li class="aviso">No se han podido comprobar las zonas urbanas.</li>{% endif %}
+{% if r.urbano_sin %}<li class="aviso">No se han podido comprobar las zonas urbanas en km {{ fkm(r.urbano_sin) }}: revísalas en ENAIRE Drones o repite el análisis más tarde.</li>
+{% elif r.urbano_error %}<li class="aviso">No se han podido comprobar las zonas urbanas.</li>{% endif %}
+{% if r.sin_sector %}<li class="aviso">No se han podido consultar los sectores de los TMA: se ha aplicado su límite de 60 m en todo su ámbito.</li>{% endif %}
 {% for x in r.naturales %}<li>{{ x.tipo }} «{{ x.nombre }}», km {{ fkm(x.tramos) }}: posible normativa medioambiental.</li>{% endfor %}
 {% if r.foto %}<li>Vuelo fotográfico restringido (CECAF) en km {{ fkm(r.foto) }}.</li>{% endif %}
 </ul>
 <img class="mapa" src="/fichero/{{ carpeta }}/mapa.svg" alt="Mapa">
 <img class="mapa" src="/fichero/{{ carpeta }}/perfil.svg" alt="Perfil">
 <h2>Tramos</h2>
-<table><tr><th>Km</th><th>Terreno</th><th>Techo sobre el suelo</th><th>Situación</th><th>Zona que limita</th><th>Avisos</th></tr>
+<table><tr><th>Km</th><th>Terreno</th><th>Techo sobre el suelo</th><th>Situación</th><th>Zona que limita</th></tr>
 {% for t in r.tramos %}<tr><td>{{ '%.1f'|format(t.km_ini) }}–{{ '%.1f'|format(t.km_fin) }}</td>
 <td>{{ '%.0f'|format(t.ter_min) }}–{{ '%.0f'|format(t.ter_max) }} m</td>
 <td>{% if (t.techo_max - t.techo_min) < 1 %}{{ '%.0f'|format(t.techo_min) }} m{% else %}{{ '%.0f'|format(t.techo_min) }}–{{ '%.0f'|format(t.techo_max) }} m{% endif %}</td>
-<td>{{ t.estado }}{% if t.techo_abs %} (techo {{ '%.0f'|format(t.techo_abs) }} m s.n.m.){% endif %}</td><td>{{ t.zona }}</td><td>{{ t.avisos }}</td></tr>{% endfor %}
+<td>{{ t.estado }}{% if t.techo_abs %} (techo {{ '%.0f'|format(t.techo_abs) }} m s.n.m.){% endif %}</td><td>{{ t.zona }}</td></tr>{% endfor %}
 </table>
-<p class="pq">U = urbano · N = espacio natural · F = foto CECAF · A = aeromodelismo. Las reglas de cada zona y sus contactos, en el PDF.</p>
+{% if r.avisos %}<h2>Avisos por tramos</h2>
+<table><tr><th>Aviso</th><th>Km</th></tr>
+{% for t, v in r.avisos %}<tr><td>{{ t }}</td><td>{{ fkm(v) }}</td></tr>{% endfor %}</table>{% endif %}
+<p class="pq">Los avisos no cambian el techo. Las reglas de cada zona y sus contactos, en el PDF.</p>
 {% endblock %}

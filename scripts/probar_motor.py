@@ -31,7 +31,7 @@ import zonas  # noqa: E402
 
 gpx = sys.argv[1]
 fecha = datetime.date.fromisoformat(sys.argv[2]) if len(sys.argv) > 2 else None
-crudas = {"uas": [], "nat": []}
+crudas = {"uas": [], "nat": [], "sect": []}
 _orig = zonas._consulta
 
 
@@ -42,6 +42,10 @@ def _consulta(url, lon, lat):
         geo = json.loads(json.dumps(g.__geo_interface__))
         if "/ENP/" in url:
             crudas["nat"].append({"props": p, "geom": geo, "capa": url})
+        elif "Airspace" in url:
+            sec = zonas.sector(p)
+            if sec:
+                crudas["sect"].append({**sec, "geom": geo})
         elif capa != "3":
             crudas["uas"].append({"props": p, "geom": geo, "capa": {"0": "infraestructura", "2": "aero"}.get(capa, capa)})
     return sal
@@ -64,13 +68,13 @@ for x in crudas["nat"]:
     t = zonas.texto(p.get("REMARKS_TXT_ART") or p.get("message") or "")
     nat.append({"nombre": (p.get("NAME_TXT") or p.get("name") or "?"), "tipo": "ZEPA" if "ZEPA" in t else "Espacio natural",
                 "geom": x["geom"]})
-datos = {"fecha": fecha.isoformat() if fecha else None, "uas": crudas["uas"], "nat": nat,
+datos = {"fecha": fecha.isoformat() if fecha else None, "uas": crudas["uas"], "nat": nat, "sect": crudas["sect"],
          "pts": [[float(a), float(b), float(c), float(e)] for a, b, c, e in zip(d["lat"], d["lon"], d["km"], d["ter"])],
          "techo": [float(v) for v in d["techo"]]}
 (tmp / "datos.js").write_text("const DATOS = " + json.dumps(datos) + ";")
 (tmp / "prueba.html").write_text(f"""<!DOCTYPE html><meta charset="utf-8"><body><pre id="r">…</pre>
 <script src="file://{RAIZ / 'movil' / 'motor.js'}"></script><script src="datos.js"></script><script>
-const Z = DFMotor.preparar_zonas(DATOS.uas, DATOS.nat), R = DFMotor.ruta(Z, DATOS.pts, DATOS.fecha);
+const Z = DFMotor.preparar_zonas(DATOS.uas, DATOS.nat, DATOS.sect), R = DFMotor.ruta(Z, DATOS.pts, DATOS.fecha);
 let dif = 0, max = 0, ej = [];
 R.forEach((r, i) => {{ const e = Math.abs(r.techo - DATOS.techo[i]); if (e > 0.01) {{ dif++; if (ej.length < 5) ej.push([DATOS.pts[i][2].toFixed(2), r.techo, DATOS.techo[i]]); }} max = Math.max(max, e); }});
 const km = c => (R.filter(r => r.cat === c).length * 0.025).toFixed(1);
