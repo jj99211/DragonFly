@@ -967,7 +967,7 @@ function pintarLugarGuardado(m) {
 $("volar-aqui").onclick = async () => { if (await abrirLugar()) $("estoy-aqui").click(); };
 
 // ---------- arranque
-$("version").textContent = VERSION_APP.startsWith("__") ? "" : VERSION_APP;
+document.querySelectorAll(".num-version").forEach(e => { e.textContent = VERSION_APP.startsWith("__") ? "" : VERSION_APP; });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 pintarLista().then(() => {
   const id = decodeURIComponent(location.hash.slice(1));

@@ -1,5 +1,10 @@
 # Cambios de DragonFly
 
+## 1.13 (17/12/2026)
+
+- DragonFly móvil: el número de versión sale también en la cabecera, junto al título (antes, solo al pie).
+- DragonFly de escritorio no cambia (solo el número de versión; ya salía en su cabecera).
+
 ## 1.12 (17/12/2026)
 
 - **TMA y CTA: se usa su límite inferior real.** Antes, en todo el ámbito de un TMA salían 60 m, porque ENAIRE lo dice en su texto y solo da un límite genérico. La zona es el volumen de espacio aéreo controlado (RD 517/2024, art. 42.1), así que por debajo de su base no limita. Ahora se consulta el sector de cada punto (capa de sectores de ENAIRE, la misma información que el AIP, ENR 2.1): si empieza a 120 m o más sobre el suelo, no se aplica. Ejemplo: en Orgaz (sur de Toledo) el TMA de Madrid empieza a 6500 ft (1981 m), unos 1130 m sobre el suelo, y el techo pasa de 60 a 120 m. Los CTR, ATZ y FIZ, que empiezan en el suelo, siguen en 60 m. Si no se pueden consultar los sectores, se mantienen los 60 m y se avisa.
