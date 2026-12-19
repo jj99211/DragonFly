@@ -1,5 +1,13 @@
 # Cambios de DragonFly
 
+## 1.15 (19/12/2026)
+
+- **DragonFly móvil: aviso claro fuera de lo descargado.** Antes, el aviso desaparecía si había cualquier imagen del mapa guardada, y un sitio sin zonas de ENAIRE descargadas podía parecer libre. Ahora depende de las zonas descargadas, no de si se ve mapa.
+- **Un solo estilo de mapa por pantalla**: IGN Base en «Volar aquí» y, en una ruta, el de su mapa guardado. Ya no se mezclan trozos del topográfico; en una ruta, otro estilo guardado solo se usa si falta el suyo y no llega de internet.
+- **Más nitidez con cobertura**: el detalle que falta del mapa se ve de internet, sin guardarlo, y solo donde hay zonas descargadas.
+- «Volar aquí»: al tocar fuera del círculo, el mapa recién descargado se ve sin tener que moverlo.
+- DragonFly de escritorio no cambia (solo el número de versión y el manual).
+
 ## 1.14 (19/12/2026)
 
 - **DragonFly móvil: portada más clara**, en tarjetas con cabecera de color, como VenB móvil. La principal es la del programa: «Volar aquí», «Abrir sin moverme» y «Borrar». Debajo, «Mis rutas en DragonFly», con «Añadir una ruta», y al final, en azul, las rutas guardadas en VenB móvil. No cambia ningún cálculo ni lo que tengas guardado.

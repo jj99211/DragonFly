@@ -2,8 +2,8 @@
 // Con cobertura descarga de ENAIRE las zonas UAS y los espacios naturales a menos de FRANJA m del track y los guarda en el
 // móvil; después calcula todo aquí (motor.js, las mismas reglas que DragonFly de escritorio): en tu posición, en cualquier
 // sitio que toques del mapa y a lo largo de la ruta. No comprueba las zonas urbanas: solo avisa.
-// El mapa de fondo NO se descarga: se leen (sin escribir nunca) las imágenes que VenB móvil guardó en este mismo
-// dominio (cachés «venb-teselas-<ruta>»). Si no están, se ve el track sin fondo y un aviso.
+// Mapa de fondo: se leen (sin escribir nunca) las imágenes que VenB móvil guardó en este mismo dominio (cachés
+// «venb-teselas-<ruta>») y las que guarda DragonFly. Con cobertura, el detalle que falta se ve de internet, sin guardarlo.
 // DragonFly © José A. Jiménez (https://www.vivirenbici.es). Licencia CC BY-NC-SA 4.0.
 "use strict";
 const $ = id => document.getElementById(id);
@@ -355,41 +355,103 @@ async function guardarRuta(id, R, estado, barra, boton) {
   }
 }
 
-// ---------- fondo: las imágenes que VenB móvil guardó (nunca se descargan aquí). Si falta el nivel pedido, se amplía
-// uno guardado de menos detalle (hasta 4 niveles).
-async function buscarTesela(z, x, y) {
-  for (let d = 0; d <= 4 && z - d >= 0; d++) {
-    const zz = z - d, xx = x >> d, yy = y >> d;
-    for (const t of TESELAS) {
-      const u = urlTesela(t, zz, xx, yy);
+// ---------- fondo: imágenes guardadas en el móvil (por VenB móvil o por DragonFly). Si falta el nivel pedido, se amplía
+// uno guardado de menos detalle (hasta 4 niveles). Con cobertura, el detalle que falte se pide a internet (sin guardarlo),
+// pero SOLO donde hay zonas de ENAIRE descargadas: un sitio sin zonas no debe parecer libre para volar.
+// Un solo estilo por pantalla (ESTILO): IGN Base en «Volar aquí» y, en una ruta, el de su mapa guardado. En una ruta, los
+// otros estilos guardados solo se usan si no llega nada de internet, para no dejar huecos.
+let ESTILO = IGN_BASE;
+const Z_MIN_RED = 11, Z_MAX_RED = 17, ESPERA_RED = 6000;     // por encima de 17 no hay imágenes: se amplían las de ese nivel
+const recorte = (z, x, y, d) => ({ d, ox: x - ((x >> d) << d), oy: y - ((y >> d) << d) });
+async function buscarTesela(z, x, y, estilos) {
+  for (let d = 0; d <= 4 && z - d >= 0; d++)
+    for (const t of estilos) {
       try {
-        const r = await caches.match(u);
-        if (r) return { url: URL.createObjectURL(await r.blob()), d, ox: x - (xx << d), oy: y - (yy << d) };
+        const r = await caches.match(urlTesela(t, z - d, x >> d, y >> d));
+        if (r) return { url: URL.createObjectURL(await r.blob()), ...recorte(z, x, y, d) };
       } catch (e) { return null; }
     }
-  }
   return null;
+}
+const soltarImagen = i => { if (i.src.startsWith("blob:")) URL.revokeObjectURL(i.src); };
+function ponerTesela(el, t, img = new Image()) {
+  const s = 256 * 2 ** t.d;
+  if (t.url) img.src = t.url;
+  img.width = s; img.height = s; img.alt = "";
+  img.style.left = -t.ox * 256 + "px"; img.style.top = -t.oy * 256 + "px";
+  for (const v of el.querySelectorAll("img")) soltarImagen(v);
+  el.replaceChildren(img); el.dataset.ok = "1";
+}
+// ¿hay zonas de ENAIRE descargadas en esta caja (grados)? Un punto es una caja sin tamaño.
+function hayZonas(sur, oeste, norte, este) {
+  if (MODO === "lugar") return !!LG && LG.areas.some(a =>
+    dist(a.lat, a.lon, Math.max(sur, Math.min(norte, a.lat)), Math.max(oeste, Math.min(este, a.lon))) <= a.r);
+  if (!Rt) return false;
+  const [a, b] = cajaGrados((sur + norte) / 2, FRANJA);
+  return Rt.pts.some(p => p[0] >= sur - a && p[0] <= norte + a && p[1] >= oeste - b && p[1] <= este + b);
+}
+function teselaConZonas(c) {
+  const n = 2 ** c.z, lat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI, lon = x => x / n * 360 - 180;
+  return hayZonas(lat(c.y + 1), lon(c.x), lat(c.y), lon(c.x + 1));
+}
+// la de internet sustituye a lo guardado cuando llega; devuelve si ha llegado a tiempo (si llega tarde, también se pone)
+function teselaDeRed(el, estilo, c) {
+  return new Promise(fin => {
+    const d = Math.max(0, c.z - Z_MAX_RED), img = new Image();
+    el.pendiente = img;
+    img.onload = () => { el.pendiente = null; ponerTesela(el, recorte(c.z, c.x, c.y, d), img); revisarFondo(); fin(true); };
+    img.onerror = () => { el.pendiente = null; fin(false); };
+    img.src = urlTesela(estilo, c.z - d, c.x >> d, c.y >> d);
+    setTimeout(() => fin(false), ESPERA_RED);
+  });
+}
+async function rellenar(el, c, hecho) {
+  const estilo = ESTILO, ruta = MODO === "ruta", con = teselaConZonas(c);
+  let t = null;
+  if (SEGURA && (con || ruta)) t = await buscarTesela(c.z, c.x, c.y, [estilo]);
+  const exacta = t && t.d <= Math.max(0, c.z - Z_MAX_RED), red = con && !exacta && navigator.onLine && c.z >= Z_MIN_RED;
+  const otro = () => SEGURA && ruta && con ? buscarTesela(c.z, c.x, c.y, TESELAS) : null;
+  if (!t && !red) t = await otro();
+  if (t) ponerTesela(el, t);
+  hecho(null, el);
+  if (el.fuera) { el.querySelectorAll("img").forEach(soltarImagen); return; }
+  if (!red || await teselaDeRed(el, estilo, c) || t || el.fuera) return;
+  const o = await otro();
+  if (!o) return;
+  if (el.fuera || el.dataset.ok === "1") URL.revokeObjectURL(o.url);       // ya no se ve, o la de internet ha llegado tarde
+  else { ponerTesela(el, o); revisarFondo(); }
 }
 const Fondo = L.GridLayer.extend({
   createTile(c, hecho) {
     const el = document.createElement("div");
     el.className = "tesela"; el.dataset.ok = "0";
-    if (!SEGURA) { setTimeout(() => hecho(null, el), 0); return el; }
-    buscarTesela(c.z, c.x, c.y).then(t => {
-      if (t) {
-        const img = new Image(), s = 256 * 2 ** t.d;
-        img.src = t.url; img.width = s; img.height = s; img.alt = "";
-        img.style.left = -t.ox * 256 + "px"; img.style.top = -t.oy * 256 + "px";
-        el.appendChild(img); el.dataset.ok = "1";
-      }
-      hecho(null, el);
-    });
+    setTimeout(() => rellenar(el, c, hecho), 0);
     return el;
   },
 });
+// Avisos sobre el mapa. El primero depende de las zonas descargadas, nunca de si se ve mapa. De cerca cuenta el centro de
+// la pantalla; de lejos (donde una ruta circular puede no pasar por el centro), que no se vea nada de lo descargado.
 function revisarFondo() {
-  const ts = [...document.querySelectorAll("#mapa .tesela")];
-  $("aviso-mapa").hidden = ts.length > 0 && ts.some(t => t.dataset.ok === "1");
+  if (!mapa || !mapa._loaded || $("pantalla-ruta").hidden) return;
+  const lugar = MODO === "lugar", z = mapa.getZoom(), c = mapa.getCenter(), b = mapa.getBounds();
+  const dentro = z >= (lugar ? 11 : 13) ? hayZonas(c.lat, c.lng, c.lat, c.lng) : hayZonas(b.getSouth(), b.getWest(), b.getNorth(), b.getEast());
+  const conMapa = [...document.querySelectorAll("#mapa .tesela")].some(t => t.dataset.ok === "1");
+  const txt = !dentro ? (lugar ? AVISO_FUERA_LUGAR : AVISO_FUERA_RUTA) : conMapa || (lugar && z < Z_MIN_RED) ? "" : lugar ? AVISO_SIN_MAPA : AVISO_VENB;
+  $("aviso-mapa").textContent = txt; $("aviso-mapa").hidden = !txt;
+}
+// estilo del mapa guardado de una ruta. Mismo criterio que tieneMapaVenB: si VenB móvil guardó al menos 3 de 5 puntos (z13),
+// el suyo más frecuente; si no, IGN Base. Las imágenes de «Volar aquí» que haya por la zona no cuentan.
+async function estiloRuta(pts) {
+  const n = [0, 0];
+  if (!SEGURA) return IGN_BASE;
+  let si = 0;
+  for (let k = 0; k < 5; k++) {
+    const q = pts[Math.floor(k * (pts.length - 1) / 4)], [x, y] = aTesela(q[0], q[1], 13);
+    let hay = false;
+    for (const i of [0, 1]) { try { if (await caches.match(urlTesela(TESELAS[i], 13, x, y))) { n[i]++; hay = true; } } catch (e) {} }
+    if (hay) si++;
+  }
+  return si < 3 ? IGN_BASE : TESELAS[n[1] > n[0] ? 1 : 0];
 }
 
 // ---------- mapa base (espana.json, va con la app; scripts/mapa_base.py): tierra, provincias, ríos, autovías y poblaciones.
@@ -425,15 +487,23 @@ function rotular() {
 let mapa = null, fondo = null, capaZonas = null, capaTrack = null, marca = null, Rt = null, Z = null, RES = null, rutaId = null, paso = null;
 let MODO = "ruta", UASZ = [], ultimaPos = null;           // MODO: «ruta» o «lugar» (Volar aquí); UASZ: las zonas de Z
 const AVISO_VENB = "Esa zona no se ha descargado en local en la aplicación de navegación de rutas";
+const AVISO_FUERA_LUGAR = "Fuera de lo descargado: aquí no se ven las zonas de dron. Toca un punto para descargarlas (hace falta cobertura)";
+const AVISO_FUERA_RUTA = `Fuera de lo descargado (${FRANJA / 1000} km a cada lado del track): aquí no se ven las zonas de dron`;
+const AVISO_SIN_MAPA = "Sin imagen del mapa aquí, pero las zonas de dron sí están descargadas";
 function prepararMapa() {
   if (mapa) return;
   mapa = L.map("mapa", { zoomSnap: 0.25, maxZoom: 18 });
   mapa.createPane("base").style.zIndex = 150;            // debajo del fondo (tilePane: 200)
   mapa.createPane("base-rotulos").style.zIndex = 160;
   mapaBase();
-  fondo = new Fondo({ maxZoom: 18, attribution: "Mapa © IGN / OpenTopoMap, guardado en el móvil" }).addTo(mapa);
-  fondo.on("load", revisarFondo);
-  fondo.on("tileunload", e => { const i = e.tile.querySelector("img"); if (i) URL.revokeObjectURL(i.src); });
+  fondo = new Fondo({ maxZoom: 18, attribution: "Mapa © IGN / OpenTopoMap" }).addTo(mapa);
+  fondo.on("load", revisarFondo); mapa.on("moveend", revisarFondo);
+  fondo.on("tileunload", e => {
+    e.tile.fuera = true;
+    const p = e.tile.pendiente;
+    if (p) { p.onload = p.onerror = null; p.src = ""; }
+    e.tile.querySelectorAll("img").forEach(soltarImagen);
+  });
   capaZonas = L.layerGroup().addTo(mapa); capaTrack = L.layerGroup().addTo(mapa);
   mapa.on("click", e => MODO === "lugar" ? puntoLugar(e.latlng.lat, e.latlng.lng, "mapa") : seleccionar(e.latlng.lat, e.latlng.lng, "mapa"));
 }
@@ -441,7 +511,6 @@ function mostrarPantalla(titulo) {
   $("pantalla-lista").hidden = true; $("pantalla-ruta").hidden = false; document.body.classList.add("en-ruta");
   $("ruta-nombre").textContent = titulo; $("resultado").hidden = true;
   $("actualizar").hidden = MODO === "lugar";
-  $("aviso-mapa").textContent = MODO === "lugar" ? "Fuera de lo descargado: toca un punto para descargar su zona (hace falta cobertura)" : AVISO_VENB;
   $("pista").textContent = MODO === "lugar" ? "Pulsa «Estoy aquí» o toca un sitio del mapa: fuera del círculo se descarga su zona." : "Pulsa «Estoy aquí» o toca un sitio del mapa.";
   $("centrar").hidden = !ultimaPos;
 }
@@ -449,7 +518,8 @@ async function abrirRuta(id, apilar = true) {
   let r = null;
   try { r = await (await caches.open(CACHE_RUTAS)).match(claveDatos(id)); } catch (e) {}
   if (!r) { alert("Los datos de esta ruta ya no están en el móvil (el navegador los ha borrado). Vuelve a añadirla."); const m = meta(); delete m.rutas[id]; guardarMeta(m); pintarLista(); return; }
-  Rt = await r.json(); rutaId = id; MODO = "ruta"; LG = null;
+  const R = await r.json(), estilo = await estiloRuta(R.pts);
+  Rt = R; rutaId = id; MODO = "ruta"; LG = null; ESTILO = estilo;
   const rm = meta().rutas[id] || {};
   Rt.fecha = rm.fecha || null;
   UASZ = Rt.uas; Z = DFMotor.preparar_zonas(Rt.uas, Rt.nat, Rt.sect);
@@ -460,6 +530,7 @@ async function abrirRuta(id, apilar = true) {
   prepararMapa();
   const caja = L.latLngBounds(Rt.pts.map(p => [p[0], p[1]]));
   mapa.fitBounds(caja, { padding: [20, 20] });           // vista ya, antes de dibujar o de un «Estoy aquí» inmediato
+  fondo.redraw();                                        // no dejar imágenes de la pantalla anterior
   dibujar();
   setTimeout(() => { mapa.invalidateSize(); mapa.fitBounds(caja, { padding: [20, 20] }); }, 50);
   if (!Rt.sect && navigator.onLine) completarRuta(id, Rt);
@@ -889,7 +960,7 @@ async function abrirLugar(apilar = true) {
   if (!SEGURA) { alert("Este navegador no deja guardar datos aquí: abre la aplicación desde https://www.vivirenbici.es/uploads/dragonfly/"); return false; }
   LG = (await leerLugar()) || { areas: [], gps: null, fecha: null };
   if (!LG.fecha || LG.fecha < hoyISO()) LG.fecha = hoyISO();
-  MODO = "lugar"; Rt = null; rutaId = null; paso = null; RES = null;
+  MODO = "lugar"; ESTILO = IGN_BASE; Rt = null; rutaId = null; paso = null; RES = null;
   if (LG.gps) ultimaPos = { lat: LG.gps.lat, lon: LG.gps.lon };
   zonasLugar();
   if (apilar) history.pushState({ lugar: 1 }, "", "#aqui");
@@ -899,7 +970,7 @@ async function abrirLugar(apilar = true) {
   if (marca) { mapa.removeLayer(marca); marca = null; }
   const c = LG.gps || LG.areas[LG.areas.length - 1];
   mapa.setView(c ? [c.lat, c.lon] : [40.2, -3.7], c ? 14 : 6);
-  dibujarLugar();
+  fondo.redraw(); dibujarLugar();
   setTimeout(() => mapa.invalidateSize(), 50);
   return true;
 }
@@ -928,6 +999,7 @@ async function puntoLugar(lat, lon, origen, prec) {
     try {
       a = await nuevaArea(lat, lon); zonasLugar(); dibujarLugar();
       if ((mapa.getZoom() || 0) < 11 || !mapa.getBounds().contains([lat, lon])) mapa.setView([lat, lon], 14);
+      fondo.redraw();                                    // el mapa recién descargado
     }
     catch (e) {
       $("resultado-cuerpo").innerHTML = `<p class="aviso">No se han podido descargar las zonas (${esc(e.message)}). Comprueba la cobertura e inténtalo de nuevo.</p>`;

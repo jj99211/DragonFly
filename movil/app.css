@@ -65,7 +65,7 @@ body.en-ruta #pie, body.en-ruta #cabecera { display: none; }
 .tesela { overflow: hidden; }
 .tesela img { position: absolute; max-width: none; }
 #aviso-mapa { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); z-index: 500; margin: 0; width: max-content;
-              max-width: 92%; background: rgba(255,255,255,.95); border: 1px solid #c9a23a; border-radius: 8px; padding: 6px 10px;
+              max-width: calc(100% - 112px); background: rgba(255,255,255,.95); border: 1px solid #c9a23a; border-radius: 8px; padding: 6px 10px;
               font-size: 13px; text-align: center; }
 #leyenda { position: absolute; left: 8px; bottom: 112px; z-index: 500; background: rgba(255,255,255,.92); border-radius: 6px;
            padding: 4px 6px; font-size: 11px; display: flex; flex-direction: column; gap: 1px; }
