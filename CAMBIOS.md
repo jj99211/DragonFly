@@ -1,5 +1,10 @@
 # Cambios de DragonFly
 
+## 1.14 (19/12/2026)
+
+- **DragonFly móvil: portada más clara**, en tarjetas con cabecera de color, como VenB móvil. La principal es la del programa: «Volar aquí», «Abrir sin moverme» y «Borrar». Debajo, «Mis rutas en DragonFly», con «Añadir una ruta», y al final, en azul, las rutas guardadas en VenB móvil. No cambia ningún cálculo ni lo que tengas guardado.
+- DragonFly de escritorio no cambia (solo el número de versión).
+
 ## 1.13 (17/12/2026)
 
 - DragonFly móvil: el número de versión sale también en la cabecera, junto al título (antes, solo al pie).

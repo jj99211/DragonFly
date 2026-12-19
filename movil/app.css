@@ -15,15 +15,8 @@ a { color: #0d5c8c; }
 #cabecera h1 { margin: 0; font-size: clamp(30px, 9.5vw, 36px); line-height: 1.05; letter-spacing: .5px; font-weight: 800; }
 #cabecera h1 small { display: block; margin-top: 2px; font-size: 18px; font-weight: 500; opacity: .75; letter-spacing: 0; }
 #cabecera p { margin: 6px 0 0; font-size: 15px; font-weight: 400; opacity: .88; max-width: 30em; }
-#aqui-caja { margin: 0 0 6px; padding: 14px; border-radius: 16px; border: 1px solid #d5e3e9;
-             background: linear-gradient(180deg, #eef6f8 0%, #ffffff 70%); }
 .aqui-fila { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .aqui-fila img { flex: none; border-radius: 14px; background: linear-gradient(160deg, #e6f2f6, #d4e8e0); padding: 4px; }
-.aqui-texto b { display: block; font-size: 20px; color: #0d3d57; }
-.aqui-texto span { font-size: 14px; color: #555; }
-#aqui-caja .suave { margin: 10px 0 0; }
-h2.seccion.con-logo { display: flex; align-items: center; gap: 8px; }
-h2.seccion.con-logo img { border-radius: 4px; }
 #pie .familia { display: inline-flex; align-items: center; gap: 10px; margin: 4px 0 10px; padding: 6px 12px 6px 6px; background: #fff;
                 border: 1px solid #dde3e6; border-radius: 12px; color: #222; text-decoration: none; font-size: 14px; }
 #pie .familia img { border-radius: 6px; }
@@ -47,8 +40,6 @@ main { flex: 1; }
 .ruta .botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .ruta .estado { font-size: 14px; color: #555; }
 .vacio { color: #666; }
-h2.seccion { font-size: 17px; margin: 18px 0 2px; }
-.ruta.venb { background: #f9fbfb; border-style: dashed; }
 .boton.grande { width: 100%; justify-content: center; font-size: 19px; padding: 14px; }
 #centrar { font-size: 20px; padding: 6px 14px; }
 
@@ -113,3 +104,28 @@ dialog label { display: block; margin: 8px 0; font-weight: 600; }
 dialog input { display: block; width: 100%; font: inherit; padding: 8px; border: 1px solid #aaa; border-radius: 6px; margin-top: 3px; }
 dialog progress { width: 100%; }
 dialog .botones { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* 1.14: portada en tarjetas con cabecera de color (--c), como VenB móvil: el programa, sus rutas y las de VenB móvil. Igual en HeyOdin y DragonFly */
+.p-app { --c:#0d3d57; --cf:#e6f1f5; }
+.p-rutas { --c:#a8420f; --cf:#fbeee6; }
+.p-venb { --c:#2c5aa0; --cf:#e4ecf7; }
+.panel { background: var(--cf); border: 1px solid var(--c); border-radius: 14px; margin: 0 0 22px; padding: 0 12px 12px; overflow: hidden;
+         box-shadow: 0 3px 10px rgba(0,0,0,.28); }
+.panel > h2 { display: flex; align-items: center; gap: 8px; margin: 0 -12px 12px; padding: 11px 14px; background: var(--c); color: #fff;
+              font-size: 20px; line-height: 1.2; }
+.panel > h2 img { border-radius: 4px; }
+.panel .cuenta { font-weight: 500; opacity: .85; }
+.panel .suave { margin: 10px 0; color: #555; }
+.panel .boton { border-color: var(--c); color: var(--c); }
+.panel .boton.principal { background: var(--c); color: #fff; }
+.panel .boton.peligro { color: #b71c1c; border-color: #e0a3a3; }
+.panel .ruta { border-color: #c3c9d1; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.panel > :last-child, .panel > :last-child > .ruta:last-child { margin-bottom: 0; }
+.p-app { border-width: 2px; border-radius: 18px; box-shadow: 0 5px 16px rgba(0,0,0,.35); }
+.p-app > h2 { padding: 14px; font-size: 23px; }
+.p-app .aqui-texto { font-size: 17px; line-height: 1.35; color: #333; }
+#lugar-guardado { margin: 12px 0; }
+#lugar-guardado:empty { display: none; }
+#lugar-guardado .estado { font-size: 14px; color: #555; }
+#lugar-guardado .botones { display: flex; gap: 8px; margin-top: 8px; }
+#lugar-guardado #lugar-abrir { flex: 1; justify-content: center; }

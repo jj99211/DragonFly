@@ -244,6 +244,7 @@ async function pintarLista() {
   }
   pintarVenB(m);
   pintarLugarGuardado(m);
+  $("cuenta-rutas").textContent = ids.length ? `(${ids.length})` : "";
   if (!ids.length) { el.innerHTML = '<p class="vacio">Todavía no hay rutas guardadas.</p>'; return; }
   el.innerHTML = ids.map(id => {
     const r = m.rutas[id], viejas = r.consultado && (Date.now() - new Date(r.consultado)) > 7 * 864e5;
@@ -278,6 +279,7 @@ function pintarVenB(m) {
   const rs = SEGURA ? rutasVenB() : [], caja = $("venb");
   caja.hidden = !rs.length;
   if (!rs.length) return;
+  $("cuenta-venb").textContent = `(${rs.length})`;
   const ya = new Set(Object.values(m.rutas).map(r => r.venb).filter(Boolean));
   $("lista-venb").innerHTML = rs.map((r, i) => `<div class="ruta venb"><h3>${esc(r.nombre)}</h3>
     <div class="estado">${r.km ? kmTxt(r.km) + " km" : ""}${r.salida ? ` · salida ${fecha(r.salida.slice(0, 10))} ${r.salida.slice(11, 16)}` : ""}${ya.has(r.id) ? " · ya está en DragonFly" : ""}</div>
@@ -951,10 +953,9 @@ async function puntoLugar(lat, lon, origen, prec) {
 }
 function pintarLugarGuardado(m) {
   const lg = m.lugar;
-  $("lugar-guardado").innerHTML = lg && lg.n ? `<div class="ruta"><h3>Último «Volar aquí»</h3>
-    <div class="estado">${lg.n} zona${lg.n > 1 ? "s" : ""} de ${coma(RADIO_LUGAR / 1000)} km guardada${lg.n > 1 ? "s" : ""} · la última del ${fecha((lg.consultado || "").slice(0, 10))}</div>
+  $("lugar-guardado").innerHTML = lg && lg.n ? `<div class="estado"><b>Último «Volar aquí»:</b> ${lg.n} zona${lg.n > 1 ? "s" : ""} de ${coma(RADIO_LUGAR / 1000)} km guardada${lg.n > 1 ? "s" : ""} · la última del ${fecha((lg.consultado || "").slice(0, 10))}</div>
     <div class="botones"><button type="button" class="boton" id="lugar-abrir">Abrir sin moverme</button>
-      <button type="button" class="boton peligro" id="lugar-borrar">Borrar</button></div></div>` : "";
+      <button type="button" class="boton peligro" id="lugar-borrar">Borrar</button></div>` : "";
   if (lg && lg.n) {
     $("lugar-abrir").onclick = () => abrirLugar();
     $("lugar-borrar").onclick = async () => {

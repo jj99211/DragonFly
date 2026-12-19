@@ -31,28 +31,37 @@
 <!-- ---------- rutas guardadas -->
 <main id="pantalla-lista">
   <p id="aviso-lista" class="aviso" hidden></p>
-  <section id="aqui-caja">
+  <!-- tarjeta principal: el programa -->
+  <section class="panel p-app" id="aqui-caja">
+    <h2>¿Puedo volar aquí?</h2>
     <div class="aqui-fila">
       <img src="dragonfly.svg" alt="DragonFly" width="88" height="88">
-      <div class="aqui-texto"><b>¿Puedo volar aquí?</b><span>Techo, zonas y avisos en tu posición, al momento</span></div>
+      <div class="aqui-texto">Techo, zonas y avisos en tu posición, al momento y sin ruta</div>
     </div>
     <button type="button" class="boton principal grande" id="volar-aqui"><span aria-hidden="true">📍</span> Volar aquí</button>
-    <p class="suave">Sin ruta. Descarga las zonas de ENAIRE, la altitud del terreno y un mapa básico del IGN de unos 5 km a tu alrededor (hace falta cobertura; después funciona sin ella).</p>
     <div id="lugar-guardado"></div>
+    <p class="suave">Descarga las zonas de ENAIRE, la altitud del terreno y un mapa básico del IGN de unos 5 km a tu alrededor (hace falta cobertura; después funciona sin ella).</p>
   </section>
-  <h2 class="seccion">Rutas</h2>
-  <section id="lista" aria-live="polite"></section>
-  <section id="venb" hidden>
-    <h2 class="seccion con-logo"><img src="venb.png" alt="" width="28" height="28"> En VenB móvil</h2>
+
+  <!-- rutas guardadas en la aplicación -->
+  <section class="panel p-rutas">
+    <h2>Mis rutas en DragonFly <span class="cuenta" id="cuenta-rutas"></span></h2>
+    <div id="lista" aria-live="polite"></div>
+    <label class="boton principal grande" for="archivo"><span aria-hidden="true">＋</span> Añadir una ruta</label>
+    <input type="file" id="archivo" accept=".gpx,.json,application/gpx+xml,application/json,application/octet-stream" hidden>
+  </section>
+
+  <!-- rutas de VenB móvil (solo lectura) -->
+  <section class="panel p-venb" id="venb" hidden>
+    <h2><img src="venb.png" alt="" width="28" height="28"> En VenB móvil <span class="cuenta" id="cuenta-venb"></span></h2>
     <p class="suave">Rutas guardadas en VenB móvil en este móvil. Al añadir una, DragonFly guarda su propia copia y descarga sus zonas.</p>
     <div id="lista-venb"></div>
   </section>
-  <p><label class="boton principal" for="archivo"><span aria-hidden="true">＋</span> Añadir una ruta</label>
-     <input type="file" id="archivo" accept=".gpx,.json,application/gpx+xml,application/json,application/octet-stream" hidden></p>
+
   <details class="ayuda">
     <summary>Cómo se usa</summary>
     <ol>
-      <li><b>Con cobertura</b> (en casa, antes de salir): pulsa <b>Añadir una ruta</b> y elige un GPX o el archivo <code>.venb.json</code> que crea VenB con «Llevar al móvil». Las rutas que ya tengas en VenB móvil salen abajo, en «En VenB móvil»: pulsa <b>Añadir</b>. Pon la fecha del vuelo y pulsa <b>Descargar zonas</b>: DragonFly móvil descarga de ENAIRE las zonas de dron y los espacios naturales a menos de 2 km del track y los guarda en el móvil.</li>
+      <li><b>Con cobertura</b> (en casa, antes de salir): pulsa <b>Añadir una ruta</b> y elige un GPX o el archivo <code>.venb.json</code> que crea VenB con «Llevar al móvil». Las rutas que ya tengas en VenB móvil salen abajo, en la tarjeta azul «En VenB móvil»: pulsa <b>Añadir</b>. Pon la fecha del vuelo y pulsa <b>Descargar zonas</b>: DragonFly móvil descarga de ENAIRE las zonas de dron y los espacios naturales a menos de 2 km del track y los guarda en el móvil.</li>
       <li><b>En la ruta, sin cobertura</b>: abre la ruta y pulsa <b>📍 Estoy aquí</b> o toca un sitio del mapa. Verás si puedes volar allí y hasta qué altura, las zonas cercanas y lo que cambia en los kilómetros siguientes. Si estás (o tocas) a más de 300 m del track, la app lo dice y te deja elegir: ir al punto más cercano del track o pasar a <b>Volar aquí</b> en ese punto.</li>
       <li><b>Sin ruta: 📍 Volar aquí.</b> Con cobertura, busca tu posición y descarga lo de unos 5 km a tu alrededor: zonas, altitud del terreno (MDT05 del IGN) y un mapa básico del IGN. Mueve y amplía el mapa con los dedos; toca otro sitio para consultarlo (fuera del círculo se descarga su zona). <b>⌖</b> vuelve a tu posición. Se guardan las últimas 6 zonas; las más antiguas se borran solas, nunca la de tu posición.</li>
       <li><b>El mapa de fondo de las rutas</b> es el que VenB móvil guardó con esa ruta. Si la ruta no está guardada en VenB móvil, al añadirla se descarga un mapa básico del IGN en una franja estrecha a lo largo del track (unos 2–3 MB cada 100 km).</li>
