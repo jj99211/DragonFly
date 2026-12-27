@@ -1041,7 +1041,19 @@ $("volar-aqui").onclick = async () => { if (await abrirLugar()) $("estoy-aqui").
 
 // ---------- arranque
 document.querySelectorAll(".num-version").forEach(e => { e.textContent = VERSION_APP.startsWith("__") ? "" : VERSION_APP; });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+// para actualizar.js, que registra sw.js y avisa si hay versión nueva: no recargar durante una descarga y volver a la misma pantalla
+window.ACTUALIZAR = {
+  ocupada: () => ocupado || $("actualizar").disabled,       // las ventanas abiertas las mira actualizar.js
+  destino: () => $("pantalla-ruta").hidden ? "" : MODO === "lugar" ? (meta().lugar ? "#aqui" : "") : rutaId ? "#" + encodeURIComponent(rutaId) : "",
+};
+// contador anónimo (1.16, como HeyOdin): una «instalación» la primera vez que se abre en este navegador y una apertura cada vez;
+// no se envía nada del móvil ni de quien la usa, y no se espera respuesta
+(function () {
+  if (!navigator.onLine || location.protocol !== "https:") return;
+  const enviar = e => { try { fetch("contador/contador.php?e=" + e, { method: "POST", cache: "no-store", keepalive: true, credentials: "omit" }).catch(() => {}); } catch (x) {} };
+  try { if (!localStorage.getItem("dragonfly-instalada")) { localStorage.setItem("dragonfly-instalada", "1"); enviar("instalacion"); } } catch (x) {}
+  enviar("apertura");
+})();
 pintarLista().then(() => {
   const id = decodeURIComponent(location.hash.slice(1));
   if (id && meta().rutas[id]) { history.replaceState(null, "", location.pathname); abrirRuta(id); }

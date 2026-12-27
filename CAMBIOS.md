@@ -1,5 +1,11 @@
 # Cambios de DragonFly
 
+## 1.16 (27/12/2026)
+
+- **DragonFly móvil: aviso de versión nueva con la aplicación abierta.** Cuando la versión nueva ya está en el móvil, sale una franja con «Actualizar» y «Luego». Al actualizar, vuelve a la misma ruta o zona. Nunca se recarga sola, y espera si hay una descarga en curso. Se notará a partir de la versión siguiente a esta.
+- **DragonFly móvil: contador anónimo de instalaciones y aperturas**, como el de VenB móvil y HeyOdin. No se envía nada del móvil ni de quien la usa. La ayuda explica qué se envía y a quién.
+- DragonFly de escritorio no cambia (solo el número de versión y el manual).
+
 ## 1.15 (19/12/2026)
 
 - **DragonFly móvil: aviso claro fuera de lo descargado.** Antes, el aviso desaparecía si había cualquier imagen del mapa guardada, y un sitio sin zonas de ENAIRE descargadas podía parecer libre. Ahora depende de las zonas descargadas, no de si se ve mapa.
