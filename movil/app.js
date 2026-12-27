@@ -422,6 +422,15 @@ async function rellenar(el, c, hecho) {
   else { ponerTesela(el, o); revisarFondo(); }
 }
 const Fondo = L.GridLayer.extend({
+  // el redraw() de Leaflet no redondea el zoom: con zoomSnap 0.25 pedía imágenes de un nivel que no existe (13,5) y salía en blanco
+  redraw() {
+    if (!this._map) return this;
+    this._removeAllTiles();
+    const z = this._clampZoom(Math.round(this._map.getZoom()));
+    if (z !== this._tileZoom) { this._tileZoom = z; this._updateLevels(); }
+    this._update();
+    return this;
+  },
   createTile(c, hecho) {
     const el = document.createElement("div");
     el.className = "tesela"; el.dataset.ok = "0";

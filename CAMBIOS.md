@@ -1,5 +1,11 @@
 # Cambios de DragonFly
 
+## 1.17 (27/12/2026)
+
+- **DragonFly móvil: el mapa ya no sale en blanco al abrir una ruta.** Pasaba con algunas rutas, según su tamaño y el de la pantalla, hasta que se ampliaba o reducía el mapa.
+- Las etiquetas de la cabecera de una ruta ya no se parten en dos líneas.
+- DragonFly de escritorio no cambia (solo el número de versión).
+
 ## 1.16 (27/12/2026)
 
 - **DragonFly móvil: aviso de versión nueva con la aplicación abierta.** Cuando la versión nueva ya está en el móvil, sale una franja con «Actualizar» y «Luego». Al actualizar, vuelve a la misma ruta o zona. Nunca se recarga sola, y espera si hay una descarga en curso. Se notará a partir de la versión siguiente a esta.

@@ -129,3 +129,4 @@ dialog .botones { display: flex; gap: 8px; flex-wrap: wrap; }
 #lugar-guardado .estado { font-size: 14px; color: #555; }
 #lugar-guardado .botones { display: flex; gap: 8px; margin-top: 8px; }
 #lugar-guardado #lugar-abrir { flex: 1; justify-content: center; }
+#ruta-datos .marca { display: inline-block; white-space: nowrap; }      /* «<120 1,1» no se parte en dos líneas */
